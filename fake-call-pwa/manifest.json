@@ -1,0 +1,18 @@
+{
+  "name": "페이크 콜",
+  "short_name": "페이크 콜",
+  "description": "미리 적어 둔 초기 대사와 대화 주제 그대로 이어지는 AI 음성 통화",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0E0E0E",
+  "background_color": "#0E0E0E",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
