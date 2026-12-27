@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#0E0E0E">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -83,6 +83,8 @@ body {
   font-variant-numeric: tabular-nums;
 }
 html.screen-locked, body.screen-locked { overflow: hidden; height: 100%; }
+html.screen-locked { color-scheme: dark; color-scheme: only dark; background: #0E0E0E; }
+body.screen-locked { background: #0E0E0E; }
 button, input, textarea { font-family: inherit; }
 button { cursor: pointer; }
 svg { display: block; }
@@ -281,6 +283,20 @@ textarea.inp { resize: none; display: block; }
   color: #FFFFFF;
   overflow: hidden;
   word-break: keep-all;
+  /* 삼성 인터넷 강제 다크모드·고대비 모드에서도 색이 뒤집히지 않게 */
+  color-scheme: dark;
+  color-scheme: only dark;
+  forced-color-adjust: none;
+  -webkit-forced-color-adjust: none;
+  --dvh: 1vh;          /* dvh 미지원 브라우저 fallback */
+}
+@supports (height: 100dvh) {
+  .overlay {
+    --dvh: 1dvh;
+    bottom: auto;
+    height: 100dvh;
+    max-height: 100dvh;
+  }
 }
 
 /* ---------- wait view (벨 울림 지연) ---------- */
@@ -312,59 +328,70 @@ textarea.inp { resize: none; display: block; }
   --inc-dim: #A6A6A6;
   --inc-red: #E24D49;
   --inc-green: #59C47D;
+  /* 원본(T전화) 390px 기준 비율을 유지하면서 좁은 화면에서도 줄어들도록 */
+  --knob: clamp(104px, 33.8vw, 132px);
+  --knob-btn: clamp(80px, 26.2vw, 102px);
+  --side-w: clamp(56px, 18.5vw, 72px);
+  --side-ic: clamp(27px, 8.7vw, 34px);
+  --hint-gap: clamp(4px, 1.75vw, 7px);
+  --hint-dot: clamp(4px, 1.28vw, 5px);
+  --hint-chev-w: clamp(8px, 2.5vw, 10px);
+  --hint-chev-h: clamp(10px, 3.3vw, 13px);
+  --hint-tuck: clamp(2px, 1vw, 4px);
   align-items: stretch;
-  padding: calc(env(safe-area-inset-top) + 28px) 18px calc(env(safe-area-inset-bottom) + 20px);
+  padding: calc(env(safe-area-inset-top) + clamp(12px, var(--dvh) * 2.6, 30px)) clamp(14px, 4.6vw, 18px) max(clamp(10px, var(--dvh) * 2.2, 20px), env(safe-area-inset-bottom));
   background: #0E0E0E;
+  color: #FFFFFF;
   animation: overlayIn .24s ease-out;
 }
 @keyframes overlayIn { from { opacity: 0; transform: scale(1.02); } to { opacity: 1; transform: none; } }
-.in-caller { flex: none; display: flex; align-items: center; gap: 16px; padding: 0 2px; min-width: 0; }
+.in-caller { flex: none; display: flex; align-items: center; gap: clamp(12px, 3.6vw, 16px); padding: 0 2px; min-width: 0; }
 .in-avatar {
-  flex: none; width: 64px; height: 64px; border-radius: 50%;
+  flex: none; width: clamp(56px, 17vw, 68px); height: clamp(56px, 17vw, 68px); border-radius: 50%;
   background: #262626;
   display: flex; align-items: center; justify-content: center;
   color: #EDEDED;
 }
-.in-avatar svg { width: 36px; height: 36px; }
+.in-avatar svg { width: clamp(31px, 9.6vw, 38px); height: clamp(31px, 9.6vw, 38px); }
 .in-who { flex: 1; min-width: 0; }
 .in-name {
-  font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: #FFFFFF;
+  font-size: clamp(21px, 6.7vw, 26px); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: #FFFFFF;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .in-sub {
-  display: flex; align-items: center; gap: 6px; margin-top: 4px; min-width: 0;
-  font-size: 13.5px; font-weight: 500; color: var(--inc-dim);
+  display: flex; align-items: center; gap: 6px; margin-top: clamp(2px, .5vw, 4px); min-width: 0;
+  font-size: clamp(12px, 3.5vw, 13.5px); font-weight: 500; color: var(--inc-dim);
 }
 .in-sub .in-dot { opacity: .55; }
 .in-sub .in-number { letter-spacing: .01em; white-space: nowrap; }
 .in-sub .in-tag { white-space: nowrap; }
 .in-card {
-  flex: 1; min-height: 0;
+  flex: 1 1 0; min-height: 0;
   display: flex; flex-direction: column;
-  margin-top: 24px;
-  padding: 26px 0;
-  border-radius: 20px;
+  margin-top: clamp(10px, var(--dvh) * 2.2, 22px);
+  padding: clamp(14px, var(--dvh) * 2.6, 24px) 0;
+  border-radius: clamp(18px, 5.6vw, 24px);
   background: var(--inc-card);
   overflow: hidden;
 }
-.in-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 0 12px; }
-.in-stat { position: relative; text-align: center; padding: 0 6px; min-width: 0; }
+.in-stats { flex: none; display: grid; grid-template-columns: 1fr 1fr 1fr; padding: 0 clamp(8px, 3.1vw, 12px); }
+.in-stat { position: relative; text-align: center; padding: 0 clamp(2px, 1.5vw, 6px); min-width: 0; }
 .in-stat + .in-stat::before {
   content: ''; position: absolute; left: 0; top: 3px; bottom: 3px; width: 1px; background: #2A2A2E;
 }
-.in-stat-k { font-size: 12.5px; font-weight: 500; color: var(--inc-dim); white-space: nowrap; letter-spacing: -0.01em; }
-.in-stat-v { margin-top: 9px; font-size: 15.5px; font-weight: 700; color: #AEAEB2; white-space: nowrap; letter-spacing: -0.01em; }
-.in-spacer { flex: 1; min-height: 24px; }
-.in-msg { display: flex; align-items: center; gap: 12px; padding: 0 26px; }
+.in-stat-k { font-size: clamp(11px, 3.25vw, 13px); font-weight: 500; color: var(--inc-dim); white-space: nowrap; letter-spacing: -0.02em; }
+.in-stat-v { margin-top: clamp(5px, var(--dvh) * 1.1, 9px); font-size: clamp(14px, 4vw, 16px); font-weight: 700; color: #AEAEB2; white-space: nowrap; letter-spacing: -0.01em; }
+.in-spacer { flex: 1 1 0; min-height: clamp(6px, var(--dvh) * 1.6, 20px); }
+.in-msg { flex: none; display: flex; align-items: center; gap: clamp(8px, 3vw, 12px); padding: 0 clamp(16px, 6.6vw, 26px); }
 .in-msg-main { flex: 1; min-width: 0; }
-.in-msg-k { font-size: 13px; font-weight: 500; color: var(--inc-dim); }
+.in-msg-k { font-size: clamp(11.5px, 3.3vw, 13px); font-weight: 500; color: var(--inc-dim); }
 .in-msg-t {
-  margin-top: 8px;
-  font-size: 17px; font-weight: 700; line-height: 1.34; letter-spacing: -0.015em; color: #F4F4F4;
+  margin-top: clamp(4px, var(--dvh) * 1, 8px);
+  font-size: clamp(15px, 4.4vw, 17px); font-weight: 700; line-height: 1.34; letter-spacing: -0.015em; color: #F4F4F4;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .in-msg-go {
-  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  flex: none; width: clamp(26px, 7.8vw, 30px); height: clamp(26px, 7.8vw, 30px); border-radius: 50%;
   background: #2E2E2E; color: #C9C9C9;
   display: flex; align-items: center; justify-content: center;
 }
@@ -372,33 +399,33 @@ textarea.inp { resize: none; display: block; }
 .in-ctrls {
   flex: none; position: relative;
   display: flex; align-items: center; justify-content: space-between;
-  height: 132px; margin-top: 36px; padding: 0 20px;
+  height: var(--knob); margin-top: clamp(12px, var(--dvh) * 2.8, 34px); padding: 0 clamp(2px, .6vw, 4px);
 }
 .in-side {
   flex: none; position: relative;
-  width: 72px; height: 100%; padding: 0; border: 0; background: transparent; color: #FFFFFF;
+  width: var(--side-w); height: 100%; padding: 0; border: 0; background: transparent; color: #FFFFFF;
   display: flex; align-items: center; justify-content: center;
   transition: opacity .12s ease-out, transform .12s ease-out;
 }
 .in-side:active { transform: scale(.94); opacity: .8; }
-.in-side-ic { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; }
-.in-side-ic svg { width: 34px; height: 34px; }
+.in-side-ic { width: var(--side-ic); height: var(--side-ic); display: flex; align-items: center; justify-content: center; }
+.in-side-ic svg { width: 100%; height: 100%; }
 .in-side.decline .in-side-ic { color: var(--inc-red); }
 .in-side.accept .in-side-ic { color: var(--inc-green); }
 .in-side-lbl {
-  position: absolute; top: calc(50% + 28px); left: 50%; transform: translateX(-50%);
-  font-size: 15px; font-weight: 600; color: #FFFFFF; letter-spacing: -0.01em; white-space: nowrap;
+  position: absolute; top: calc(50% + clamp(24px, 6.8vw, 28px)); left: 50%; transform: translateX(-50%);
+  font-size: clamp(13.5px, 4.1vw, 15px); font-weight: 600; color: #FFFFFF; letter-spacing: -0.01em; white-space: nowrap;
 }
 .in-hint {
   position: absolute; top: 50%; transform: translateY(-50%);
-  display: flex; align-items: center; gap: 7px; pointer-events: none;
+  display: flex; align-items: center; gap: var(--hint-gap); pointer-events: none;
 }
-.in-hint.left { right: calc(50% + 60px); }
-.in-hint.right { left: calc(50% + 60px); }
-.in-hint .in-chev { width: 10px; height: 13px; flex: none; }
+.in-hint.left { right: calc(50% + var(--knob) / 2 - var(--hint-tuck)); }
+.in-hint.right { left: calc(50% + var(--knob) / 2 - var(--hint-tuck)); }
+.in-hint .in-chev { width: var(--hint-chev-w); height: var(--hint-chev-h); flex: none; }
 .in-hint.left .in-chev { margin-right: -3px; color: #E0695F; }
 .in-hint.right .in-chev { margin-left: -3px; color: #6FC894; }
-.in-hint .d { width: 5px; height: 5px; border-radius: 50%; flex: none; display: block; }
+.in-hint .d { width: var(--hint-dot); height: var(--hint-dot); border-radius: 50%; flex: none; display: block; }
 .in-hint .c1 { background: #E15659; }
 .in-hint .c2 { background: #F0C6C4; }
 .in-hint .c3 { background: #F5B8B5; }
@@ -407,8 +434,9 @@ textarea.inp { resize: none; display: block; }
 .in-hint .g1 { background: #6CD290; }
 .in-knob {
   position: relative; z-index: 2; flex: none;
-  width: 132px; height: 132px; border-radius: 50%;
+  width: var(--knob); height: var(--knob); border-radius: 50%;
   background: #191919;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .04);
   display: flex; align-items: center; justify-content: center;
   touch-action: none; user-select: none; -webkit-user-select: none;
   transition: transform .2s cubic-bezier(.2, .9, .3, 1), background .15s ease-out, box-shadow .15s ease-out;
@@ -417,67 +445,72 @@ textarea.inp { resize: none; display: block; }
 #incomingView.drag-left .in-knob { box-shadow: 0 0 0 2px rgb(226 77 73 / .55); }
 #incomingView.drag-right .in-knob { box-shadow: 0 0 0 2px rgb(89 196 125 / .55); }
 .in-knob-btn {
-  width: 102px; height: 102px; padding: 0; border: 0; border-radius: 50%;
-  background: #F6F7FB; color: #131315;
+  width: var(--knob-btn); height: var(--knob-btn); padding: 0; border: 0; border-radius: 50%;
+  /* 삼성 인터넷 다크모드가 흰 원을 회색으로 바꾸지 못하도록 순수 흰색 고정 */
+  background: #FFFFFF !important;
+  color: #131315;
+  forced-color-adjust: none;
+  -webkit-forced-color-adjust: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
   display: flex; align-items: center; justify-content: center;
   transition: background .15s ease-out, color .15s ease-out, transform .12s ease-out;
 }
 .in-knob-btn:active { transform: scale(.96); }
 .in-knob-ic {
-  width: 36px; height: 36px; border-radius: 50%; border: 3px solid currentColor;
+  width: 36%; height: 36%; border-radius: 50%; border: clamp(2.4px, .78vw, 3px) solid currentColor;
   display: flex; align-items: center; justify-content: center;
 }
-.in-knob-ic svg { width: 20px; height: 20px; }
+.in-knob-ic svg { width: 56%; height: 56%; }
 .in-knob-ic .ic-mute-on { display: none; }
-.in-knob-btn.muted .in-knob-ic { background: #131315; color: #F6F7FB; }
+.in-knob-btn.muted .in-knob-ic { background: #131315; color: #FFFFFF; }
 .in-knob-btn.muted .ic-mute-off { display: none; }
 .in-knob-btn.muted .ic-mute-on { display: block; }
 .in-pill {
   flex: none; align-self: center;
   display: flex; align-items: center;
-  height: 42px; margin-top: 20px; padding: 0 4px;
+  height: clamp(38px, 10.8vw, 42px); margin-top: clamp(10px, var(--dvh) * 2.2, 20px); padding: 0 clamp(2px, 1vw, 4px);
   border: 1px solid #282828; border-radius: 999px; background: transparent;
 }
 .in-pill button {
-  height: 100%; padding: 0 24px; border: 0; background: transparent;
-  color: #F6F6F6; font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap;
+  height: 100%; padding: 0 clamp(16px, 5.4vw, 21px); border: 0; background: transparent;
+  color: #F6F6F6; font-size: clamp(13.5px, 3.8vw, 14.5px); font-weight: 600; letter-spacing: -0.01em; white-space: nowrap;
 }
 .in-pill button:active { opacity: .6; }
 .in-pill .pill-sep { width: 1px; height: 18px; background: #2C2C2C; flex: none; }
 
 /* ---------- in-call view (진짜 전화처럼 깔끔하게) ---------- */
 #callView {
-  padding: calc(env(safe-area-inset-top) + 40px) 22px calc(env(safe-area-inset-bottom) + 24px);
+  padding: calc(env(safe-area-inset-top) + clamp(14px, var(--dvh) * 3.4, 40px)) clamp(16px, 5.6vw, 22px) max(clamp(12px, var(--dvh) * 2.4, 24px), env(safe-area-inset-bottom));
   background: radial-gradient(130% 60% at 50% 0%, #14211B 0%, #0C0E0D 46%, #0B0B0B 100%);
   animation: overlayIn .26s ease-out;
 }
 .ic-head { flex: none; text-align: center; max-width: 100%; }
 .ic-name {
-  font-size: 26px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2;
+  font-size: clamp(22px, 6.7vw, 26px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2;
   text-wrap: balance; overflow-wrap: anywhere;
 }
-.ic-sub { margin-top: 7px; font-size: 13px; color: rgba(255, 255, 255, .55); letter-spacing: -0.005em; }
+.ic-sub { margin-top: clamp(3px, .8vw, 7px); font-size: 13px; color: rgba(255, 255, 255, .55); letter-spacing: -0.005em; }
 .ic-sub .sep { margin: 0 5px; opacity: .5; }
 .ic-timer {
-  margin-top: 16px;
-  font-size: 46px; font-weight: 200; letter-spacing: 0.02em; line-height: 1;
+  margin-top: clamp(8px, var(--dvh) * 1.6, 16px);
+  font-size: clamp(36px, 11.8vw, 46px); font-weight: 200; letter-spacing: 0.02em; line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 .ic-mid {
   flex: 1; width: 100%; min-height: 0;
   display: flex; flex-direction: column; align-items: center;
   justify-content: safe center;
-  gap: 16px;
-  padding: 10px 0 4px;
+  gap: clamp(8px, var(--dvh) * 1.6, 16px);
+  padding: clamp(4px, var(--dvh) * 1, 10px) 0 4px;
   overflow-y: auto;
   scrollbar-width: none;
 }
 .ic-mid::-webkit-scrollbar { display: none; }
 
 .ic-talk {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
-  min-width: 216px; min-height: 124px;
-  padding: 26px 34px 22px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, var(--dvh) * 1.6, 16px);
+  min-width: 216px; min-height: clamp(96px, var(--dvh) * 13.6, 124px);
+  padding: clamp(12px, var(--dvh) * 2.4, 26px) 34px clamp(10px, var(--dvh) * 2.2, 22px);
   border: 0; border-radius: 34px;
   background: transparent; color: #FFFFFF;
   transition: background .15s ease-out, transform .12s ease-out;
@@ -529,7 +562,7 @@ textarea.inp { resize: none; display: block; }
 .captions {
   display: flex; flex-direction: column; gap: 6px;
   width: 100%; max-width: 336px;
-  max-height: 196px;
+  max-height: clamp(104px, var(--dvh) * 21, 196px);
   overflow-y: auto;
   padding: 2px 0;
   scrollbar-width: none;
@@ -591,7 +624,7 @@ textarea.inp { resize: none; display: block; }
 }
 .keypad button:active { background: rgba(255, 255, 255, .18); transform: scale(.96); }
 
-.ic-foot { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.ic-foot { flex: none; width: 100%; display: flex; flex-direction: column; align-items: center; gap: clamp(10px, var(--dvh) * 2.2, 18px); }
 .ic-controls { display: flex; justify-content: space-between; width: 100%; max-width: 328px; }
 .ctl {
   display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -599,7 +632,7 @@ textarea.inp { resize: none; display: block; }
   color: rgba(255, 255, 255, .78);
 }
 .ctl-ic {
-  width: 58px; height: 58px; border-radius: 50%;
+  width: clamp(50px, 14.8vw, 58px); height: clamp(50px, 14.8vw, 58px); border-radius: 50%;
   background: rgba(255, 255, 255, .11);
   display: inline-flex; align-items: center; justify-content: center;
   transition: background .15s, color .15s, transform .12s;
@@ -614,7 +647,7 @@ textarea.inp { resize: none; display: block; }
   padding: 0; border: 0; background: transparent;
 }
 .end-ic {
-  width: 64px; height: 64px; border-radius: 50%;
+  width: clamp(56px, 16.4vw, 64px); height: clamp(56px, 16.4vw, 64px); border-radius: 50%;
   background: #FF453A; color: #FFFFFF;
   display: inline-flex; align-items: center; justify-content: center;
   box-shadow: 0 10px 26px rgba(255, 69, 58, .28);
@@ -623,6 +656,514 @@ textarea.inp { resize: none; display: block; }
 .end-ic svg { width: 26px; height: 26px; }
 .end-btn:active .end-ic { transform: scale(.94); }
 .end-lbl { font-size: 11.5px; font-weight: 700; color: rgba(255, 255, 255, .72); letter-spacing: -0.01em; }
+
+/* ============================================================
+   mode tabs (전화 / 문자)
+============================================================ */
+.mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  margin: 0 0 12px;
+  border-radius: 999px;
+  background: var(--fill);
+}
+.mode-tab {
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--quiet);
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background .15s ease-out, color .15s ease-out, box-shadow .15s;
+}
+.mode-tab svg { width: 17px; height: 17px; }
+.mode-tab.act {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.tab-pane { min-width: 0; }
+.sms-key-note { font-size: 11.5px; color: var(--quiet); padding: 0 3px; line-height: 1.4; }
+.sms-key-note.warn { color: var(--red-text); font-weight: 700; }
+
+/* ============================================================
+   chat overlay — Samsung Galaxy Messages dark (22187 원본 대조)
+============================================================ */
+.overlay.chat {
+  --c-bg: #171717;
+  --c-bar: #000000;
+  --c-in: #2C285B;
+  --c-out: #315CAB;
+  --c-txt: #F2F2F5;
+  --c-time: #999999;
+  --c-title: #B4C9EC;
+  --c-pill: #252527;
+  color-scheme: dark;
+  color-scheme: only dark;
+  forced-color-adjust: none;
+  -webkit-forced-color-adjust: none;
+  color: var(--c-txt);
+  background: var(--c-bg);
+  z-index: 600;
+  animation: chatIn .22s ease-out;
+}
+@keyframes chatIn { from { opacity: .5; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.chat-head {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: calc(env(safe-area-inset-top) + 58px);
+  padding: env(safe-area-inset-top) 14px 0 12px;
+  background: var(--c-bar);
+  color: var(--c-title);
+}
+.ch-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--c-title);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .14s ease-out, transform .12s ease-out;
+}
+.ch-icon:active { background: #1C1C1F; transform: scale(.94); }
+.ch-icon svg { width: 24px; height: 24px; display: block; }
+.chat-back svg { width: 26px; height: 26px; }
+.chat-avatar-wrap { position: relative; flex: none; width: 38px; height: 38px; margin-left: 2px; }
+.chat-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  background: #E9A8BC;
+  color: #FFFFFF;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+  user-select: none;
+}
+.rcs-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 16px;
+  height: 16px;
+  display: block;
+  pointer-events: none;
+}
+.chat-who { flex: 1; min-width: 0; margin-left: 10px; }
+.chat-name-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 6px 6px 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-title);
+  text-align: left;
+  border-radius: 10px;
+}
+.chat-name-btn:active { opacity: .7; }
+.chat-name {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: var(--c-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-name-btn .chev { flex: none; width: 16px; height: 16px; margin-top: 1px; }
+.chat-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 20px calc(env(safe-area-inset-bottom) + 96px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.chat-body::-webkit-scrollbar { display: none; }
+.day-chip {
+  align-self: center;
+  margin: 4px 0 6px;
+  padding: 0;
+  background: transparent;
+  color: var(--c-time);
+  font-size: 12.5px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.msg-row { display: flex; align-items: flex-end; gap: 8px; max-width: 100%; }
+.msg-row.them { justify-content: flex-start; }
+.msg-row.me { justify-content: flex-end; }
+.bubble {
+  max-width: 75%;
+  padding: 9px 15px 10px;
+  border-radius: 20px;
+  font-size: 15.5px;
+  line-height: 1.36;
+  letter-spacing: -0.01em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.msg-row.them .bubble { background: var(--c-in); color: var(--c-txt); }
+.msg-row.me .bubble { background: var(--c-out); color: #FFFFFF; }
+.m-meta {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  padding-bottom: 3px;
+  font-size: 11px;
+  line-height: 1.25;
+  font-weight: 400;
+  color: var(--c-time);
+  white-space: nowrap;
+}
+.msg-row.me .m-meta { align-items: flex-end; text-align: right; }
+.m-unread {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #FF8A80;
+  line-height: 1.1;
+}
+.typing-bubble { display: flex; gap: 5px; align-items: center; padding: 14px 16px; }
+.t-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #C9C6E0;
+  animation: tdot 1.1s ease-in-out infinite;
+}
+.t-dot:nth-child(2) { animation-delay: .15s; }
+.t-dot:nth-child(3) { animation-delay: .3s; }
+@keyframes tdot {
+  0%, 60%, 100% { transform: translateY(0); opacity: .35; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+.chat-inputbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 30px 6px calc(env(safe-area-inset-bottom) + 8px) 18px;
+  background: linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,.6) 16px, rgba(0,0,0,.9) 36px, #000000 54px);
+  pointer-events: none;
+}
+.chat-inputbar > * { pointer-events: auto; }
+.ch-tool {
+  flex: none;
+  width: 44px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .12s ease-out, opacity .12s ease-out;
+}
+.ch-tool:active { transform: scale(.9); opacity: .8; }
+.ch-tool svg { width: 25px; height: 25px; display: block; }
+.ch-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 46px;
+  margin-left: 4px;
+  padding-right: 4px;
+  border-radius: 24px;
+  background: var(--c-pill);
+}
+.chat-inputbar input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 8px 0 18px;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: #FFFFFF;
+  font-size: 15.5px;
+  outline: none;
+  box-shadow: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.chat-inputbar input:focus { box-shadow: none; background: transparent; }
+.chat-inputbar input::placeholder { color: #8E8E93; }
+.ch-sticker {
+  flex: none;
+  width: 40px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #F2F2F5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity .12s ease-out;
+}
+.ch-sticker:active { opacity: .65; }
+.ch-sticker svg { width: 26px; height: 26px; display: block; }
+.ch-send {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--c-pill);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .15s ease-out, transform .12s ease-out, opacity .15s ease-out;
+}
+.ch-send:active { transform: scale(.92); }
+.ch-send svg { width: 26px; height: 26px; display: block; }
+.ch-send .ic-send { display: none; }
+.chat-inputbar.has-text .ch-send { background: var(--c-out); }
+.chat-inputbar.has-text .ch-send .ic-wave { display: none; }
+.chat-inputbar.has-text .ch-send .ic-send { display: block; }
+.ch-send:disabled { opacity: .5; }
+
+/* chat popups: info sheet + overflow menu */
+.chat-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  background: rgba(0, 0, 0, .58);
+  animation: dimIn .18s ease-out;
+}
+@keyframes dimIn { from { opacity: 0; } to { opacity: 1; } }
+.chat-sheet {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(env(safe-area-inset-bottom) + 8px);
+  z-index: 9;
+  max-width: 444px;
+  margin: 0 auto;
+  padding: 8px 0 8px;
+  border-radius: 26px;
+  background: #202024;
+  color: var(--c-txt);
+  box-shadow: 0 24px 60px rgb(0 0 0 / .55);
+  animation: sheetIn .22s cubic-bezier(.2, .9, .3, 1);
+  max-height: 74vh;
+  overflow-y: auto;
+}
+@keyframes sheetIn { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-grab { width: 36px; height: 4px; border-radius: 99px; background: #4A4A52; margin: 2px auto 10px; }
+.sheet-id { display: flex; align-items: center; gap: 12px; padding: 2px 20px 14px; }
+.sheet-id .chat-avatar { width: 44px; height: 44px; font-size: 21px; }
+.sheet-id-main { flex: 1; min-width: 0; }
+.sheet-id-name { font-size: 17px; font-weight: 700; color: #FFFFFF; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-id-num { margin-top: 2px; font-size: 13px; color: #A7A7AE; letter-spacing: .01em; }
+.sheet-row { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 11px 20px; border: 0; background: transparent; color: var(--c-txt); text-align: left; font-size: 14.5px; }
+.sheet-k { flex: none; width: 76px; padding-top: 2px; font-size: 12.5px; color: #8F8F96; font-weight: 500; }
+.sheet-v { flex: 1; min-width: 0; line-height: 1.45; word-break: break-word; }
+.sheet-role { font-size: 13px; color: #C9C9D0; }
+.sheet-num { -webkit-user-select: text; user-select: text; color: #FFFFFF; letter-spacing: .01em; }
+.sheet-sep { height: 1px; background: #2C2C32; margin: 4px 20px; }
+.sheet-act { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 13px 20px; border: 0; background: transparent; color: var(--c-txt); font-size: 14.5px; font-weight: 500; text-align: left; }
+.sheet-act:active { background: #2A2A30; }
+.sheet-act.danger { color: #FF6B6B; }
+.sheet-act.confirm { color: #FFFFFF; background: #7A2A2A; }
+.chat-menu {
+  position: absolute;
+  z-index: 9;
+  top: calc(env(safe-area-inset-top) + 54px);
+  right: 8px;
+  min-width: 182px;
+  padding: 6px;
+  border-radius: 18px;
+  background: #26262B;
+  border: 1px solid #34343A;
+  box-shadow: 0 18px 46px rgb(0 0 0 / .6);
+  animation: menuIn .14s ease-out;
+}
+@keyframes menuIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+.chat-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--c-txt);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.chat-menu button:active { background: #33333A; }
+.chat-menu button svg { width: 18px; height: 18px; flex: none; color: #B4C0DA; }
+.chat-menu button.danger { color: #FF6B6B; }
+.chat-menu button.danger svg { color: #FF6B6B; }
+.chat-menu button.confirm { background: #7A2A2A; color: #FFFFFF; }
+body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
+
+/* ============================================================
+   SMS notification banner (Galaxy dark)
+============================================================ */
+.sms-banner {
+  position: fixed;
+  z-index: 700;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 12px;
+  right: 12px;
+  max-width: 440px;
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 26px;
+  background: rgba(36, 36, 40, .97);
+  border: 1px solid rgba(255, 255, 255, .09);
+  color: #F5F5F7;
+  color-scheme: dark;
+  color-scheme: only dark;
+  forced-color-adjust: none;
+  -webkit-forced-color-adjust: none;
+  box-shadow: 0 14px 40px rgb(0 0 0 / .5);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  transform: translateY(calc(-100% - 40px));
+  opacity: 0;
+  transition: transform .42s cubic-bezier(.22, .9, .3, 1.05), opacity .25s ease-out;
+  cursor: pointer;
+}
+.sms-banner.show { transform: translateY(0); opacity: 1; }
+.app-ico {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #39D98A, #0AA1FF);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.app-ico span {
+  position: relative;
+  display: block;
+  width: 19px;
+  height: 14px;
+  border-radius: 6px 6px 6px 2px;
+  background: #FFFFFF;
+}
+.app-ico span::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 5.5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #1FA3E8;
+  box-shadow: 5px 0 0 #1FA3E8, 10px 0 0 #1FA3E8;
+}
+.app-ico.mini { width: 22px; height: 22px; border-radius: 7px; }
+.app-ico.mini span { width: 12px; height: 9px; border-radius: 4px 4px 4px 1.5px; }
+.app-ico.mini span::after { left: 2px; top: 3px; width: 2px; height: 2px; box-shadow: 3.5px 0 0 #1FA3E8, 7px 0 0 #1FA3E8; }
+.sb-main { flex: 1; min-width: 0; }
+.sb-top { display: flex; align-items: baseline; gap: 8px; }
+.sb-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-time { flex: none; font-size: 11.5px; color: #9A9AA3; }
+.sb-text {
+  margin-top: 3px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #E6E6EA;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sms-pill {
+  position: fixed;
+  z-index: 700;
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 7px 7px 7px 10px;
+  border-radius: 999px;
+  background: rgba(36, 36, 40, .97);
+  border: 1px solid rgba(255, 255, 255, .09);
+  color: #F5F5F7;
+  color-scheme: dark;
+  color-scheme: only dark;
+  box-shadow: 0 10px 30px rgb(0 0 0 / .45);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  cursor: pointer;
+  white-space: nowrap;
+  animation: pillIn .25s ease-out;
+}
+@keyframes pillIn { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.sp-name { min-width: 0; font-size: 13.5px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.sp-sub { font-size: 12.5px; color: #9A9AA3; }
+.sp-x {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #2A2A2E;
+  color: #B8B8C0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sp-x svg { width: 15px; height: 15px; }
 
 /* ---------- toast ---------- */
 #toast {
@@ -658,6 +1199,18 @@ textarea.inp { resize: none; display: block; }
     </div>
   </header>
 
+  <nav class="mode-tabs" role="tablist" aria-label="전화 / 문자">
+    <button type="button" class="mode-tab act" id="tabPhone" role="tab" aria-selected="true" aria-controls="panePhone" data-tab="phone">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+      <span>전화</span>
+    </button>
+    <button type="button" class="mode-tab" id="tabSms" role="tab" aria-selected="false" aria-controls="paneSms" data-tab="sms">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.4 5.2h15.2A2.4 2.4 0 0 1 22 7.6v7.6a2.4 2.4 0 0 1-2.4 2.4H9.6L4.8 20.8c-.6.5-1.4.05-1.4-.7V7.6a2.4 2.4 0 0 1 1-2.4z"/></svg>
+      <span>문자</span>
+    </button>
+  </nav>
+
+  <div class="tab-pane" id="panePhone" role="tabpanel" aria-labelledby="tabPhone">
   <main class="setup-main">
     <div class="chip-scroll" id="presetChips" role="group" aria-label="프리셋"></div>
 
@@ -743,17 +1296,68 @@ textarea.inp { resize: none; display: block; }
       <span>전화 걸기(예약)</span>
     </button>
   </div>
+  </div>
+
+  <div class="tab-pane" id="paneSms" role="tabpanel" aria-labelledby="tabSms" hidden>
+    <main class="setup-main">
+      <div class="chip-scroll" id="smsPresetChips" role="group" aria-label="문자 프리셋"></div>
+
+      <section class="card row2">
+        <label class="field">
+          <span class="lbl">보내는 사람</span>
+          <input class="inp" id="sName" type="text" autocomplete="off" placeholder="박준영전무">
+        </label>
+        <label class="field">
+          <span class="lbl">전화번호</span>
+          <input class="inp" id="sNumber" type="tel" autocomplete="off" inputmode="tel" placeholder="010-4127-8803">
+        </label>
+      </section>
+
+      <section class="card stack">
+        <label class="field">
+          <span class="lbl">초기 문자 <em class="tag">첫 메시지</em></span>
+          <textarea class="inp" id="sFirst" rows="2" placeholder="먼저 도착할 문자"></textarea>
+        </label>
+        <label class="field">
+          <span class="lbl">대화 주제 · 상황 메모</span>
+          <textarea class="inp" id="sTopic" rows="3" placeholder="예: 회의 자료 수정을 요청하고, 이동 중이라 30분 뒤 보내겠다고 답하면 알겠다고 마무리."></textarea>
+        </label>
+        <div class="field">
+          <span class="lbl">말투 · 분위기</span>
+          <div class="chips" id="sToneChips" role="group" aria-label="문자 말투"></div>
+          <input class="inp" id="sTone" type="text" autocomplete="off" placeholder="예: 반말·급함, 존댓말·정중함, 다정함">
+        </div>
+      </section>
+
+      <section class="card stack">
+        <div class="field">
+          <span class="lbl">문자 수신 지연</span>
+          <div class="chips" id="smsDelayChips" role="group" aria-label="문자 수신 지연"></div>
+        </div>
+        <div class="sms-key-note" id="smsKeyNote">문자 답장도 전화와 같은 OpenAI 키(localStorage)를 써요</div>
+      </section>
+
+      <p class="footnote">실제 통신망이 아닌 화면 시뮬레이션</p>
+    </main>
+
+    <div class="cta-wrap">
+      <button type="button" class="cta" id="btnSmsStart">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.4 5.2h15.2A2.4 2.4 0 0 1 22 7.6v7.6a2.4 2.4 0 0 1-2.4 2.4H9.6L4.8 20.8c-.6.5-1.4.05-1.4-.7V7.6a2.4 2.4 0 0 1 1-2.4z"/></svg>
+        <span>문자 받기(예약)</span>
+      </button>
+    </div>
+  </div>
 </div>
 
 <!-- ================= WAIT (벨 울림 지연) ================= -->
 <section class="overlay" id="waitView" hidden aria-label="전화 예약 대기">
   <div class="wait-top">
-    <div class="wait-kind">전화 예약</div>
+    <div class="wait-kind" id="waitKind">전화 예약</div>
     <div class="wait-person" id="waitName">팀장님</div>
   </div>
   <div class="wait-mid">
     <div class="wait-num" id="waitCount">5</div>
-    <div class="wait-sub">초 뒤에 벨이 울려요</div>
+    <div class="wait-sub" id="waitSub">초 뒤에 벨이 울려요</div>
   </div>
   <button type="button" class="wait-cancel" id="btnWaitCancel">취소</button>
 </section>
@@ -901,6 +1505,103 @@ textarea.inp { resize: none; display: block; }
 
   <audio id="callAudio" playsinline preload="none"></audio>
 </section>
+
+<!-- ================= CHAT OVERLAY (Galaxy Messages dark) ================= -->
+<section class="overlay chat" id="chatOverlay" hidden aria-label="문자 대화">
+  <div class="chat-head">
+    <button type="button" class="ch-icon chat-back" id="chatBack" aria-label="뒤로">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.3 4.4 7.8 12l7.5 7.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="chat-avatar-wrap">
+      <div class="chat-avatar" id="chatAvatar">팀</div>
+      <svg class="rcs-badge" viewBox="0 0 20 20" aria-hidden="true"><path d="M10.4 2.2a7.6 7.6 0 1 1-5 13.5c-.5.5-1.6 1-2.6 1.2.4-.8.5-1.9.3-2.6A7.6 7.6 0 0 1 10.4 2.2z" fill="#315CAB" stroke="#000000" stroke-width="2.4" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="chat-who">
+      <button type="button" class="chat-name-btn" id="chatNameBtn" aria-expanded="false" aria-controls="chatInfoSheet" aria-label="대화 정보 열기">
+        <span class="chat-name" id="chatName">팀장님</span>
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.4 9.3 12 15.7l6.6-6.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <button type="button" class="ch-icon chat-more" id="chatMore" aria-label="더 보기" aria-expanded="false" aria-controls="chatMoreMenu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.6" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="18.4" r="1.8" fill="currentColor"/></svg>
+    </button>
+  </div>
+  <div class="chat-body" id="chatBody"></div>
+  <div class="chat-inputbar" id="chatInputBar">
+    <button type="button" class="ch-tool" id="chatPickPhoto" aria-label="사진 첨부">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3.4" width="18" height="17.2" rx="4.4"/><circle cx="8.5" cy="9" r="1.7"/><path d="M3.4 17.2 9 12.5l4.2 3.8 3-2.6 4.4 3.8"/></svg>
+    </button>
+    <button type="button" class="ch-tool" id="chatToolCamera" aria-label="카메라">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="5.2" width="19.2" height="14" rx="4.4"/><circle cx="12.4" cy="12.2" r="3.6"/><circle cx="6.3" cy="8.5" r="0.7" fill="currentColor" stroke="none"/></svg>
+    </button>
+    <button type="button" class="ch-tool" id="chatToolPlus" aria-label="더 보기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4.4v15.2M4.4 12h15.2"/></svg>
+    </button>
+    <div class="ch-field">
+      <input id="chatInput" type="text" aria-label="메시지 입력" autocomplete="off" enterkeyhint="send" placeholder="메시지 입력">
+      <button type="button" class="ch-sticker" id="chatSticker" aria-label="스티커">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.2 8.2h13.6l-.9 11.4a1.6 1.6 0 0 1-1.6 1.4H7.7a1.6 1.6 0 0 1-1.6-1.4L5.2 8.2z"/><path d="M8.8 8.2V7a3.2 3.2 0 0 1 6.4 0v1.2"/><circle cx="9.6" cy="13.2" r="0.9" fill="currentColor" stroke="none"/><circle cx="14.4" cy="13.2" r="0.9" fill="currentColor" stroke="none"/><path d="M9.4 16c.7.9 1.6 1.3 2.6 1.3s1.9-.4 2.6-1.3"/></svg>
+      </button>
+    </div>
+    <button type="button" class="ch-send" id="chatSend" aria-label="보내기">
+      <svg class="ic-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M1.9 12h.01"/><path d="M5.3 7.2v9.6"/><path d="M8.7 9.7v4.6"/><path d="M12.1 8.1v7.8"/><path d="M15.5 2.7v18.6"/><path d="M18.9 8.1v7.8"/><path d="M22.3 12h.01"/></svg>
+      <svg class="ic-send" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.6M5.8 11.6 12 5.4l6.2 6.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+
+  <!-- 대화 정보 시트 -->
+  <div class="chat-dim" id="chatSheetDim" hidden></div>
+  <div class="chat-sheet" id="chatInfoSheet" role="dialog" aria-label="대화 정보" hidden>
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-id">
+      <div class="chat-avatar" id="sheetAvatar">팀</div>
+      <div class="sheet-id-main">
+        <div class="sheet-id-name" id="sheetName">팀장님</div>
+        <div class="sheet-id-num"><span id="chatNumber">010-0000-0000</span></div>
+      </div>
+    </div>
+    <div class="sheet-row">
+      <div class="sheet-k">전화번호</div>
+      <div class="sheet-v sheet-num" id="sheetNumber">010-0000-0000</div>
+    </div>
+    <div class="sheet-row">
+      <div class="sheet-k">주제·상황</div>
+      <div class="sheet-v sheet-role" id="sheetRole"></div>
+    </div>
+    <div class="sheet-sep" aria-hidden="true"></div>
+    <button type="button" class="sheet-act danger" id="sheetReset"><span>대화 초기화</span></button>
+    <button type="button" class="sheet-act" id="sheetClose"><span>닫기</span></button>
+  </div>
+
+  <!-- 더보기 메뉴 -->
+  <div class="chat-menu" id="chatMoreMenu" role="menu" hidden>
+    <button type="button" id="chatMoreNumber" role="menuitem">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.6 3.8h2.9l1.4 3.6-1.8 1.4a12.4 12.4 0 0 0 5.7 5.7l1.4-1.8 3.6 1.4v2.9a1.7 1.7 0 0 1-1.8 1.7C10.9 18.1 5.9 13.1 4.9 5.6a1.7 1.7 0 0 1 1.7-1.8z"/></svg>
+      <span>번호 보기</span>
+    </button>
+    <button type="button" class="danger" id="chatReset" role="menuitem">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 4.2v5h5"/><path d="M5.4 14.5a7.4 7.4 0 1 0 1.5-7.6L4.2 9.2"/></svg>
+      <span>대화 초기화</span>
+    </button>
+  </div>
+</section>
+
+<!-- ================= SMS NOTIFICATION ================= -->
+<div class="sms-banner" id="smsBanner" role="button" tabindex="0" aria-label="새 문자" hidden>
+  <div class="app-ico" aria-hidden="true"><span></span></div>
+  <div class="sb-main">
+    <div class="sb-top"><span class="sb-name" id="sbName">팀장님</span><span class="sb-time">지금</span></div>
+    <div class="sb-text" id="sbText"></div>
+  </div>
+</div>
+<div class="sms-pill" id="smsPill" role="button" tabindex="0" aria-label="새 문자 열기" hidden>
+  <div class="app-ico mini" aria-hidden="true"><span></span></div>
+  <span class="sp-name" id="spName">팀장님</span>
+  <span class="sp-sub">새 메시지</span>
+  <button type="button" class="sp-x" id="spClose" aria-label="닫기">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+  </button>
+</div>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
@@ -1136,6 +1837,13 @@ textarea.inp { resize: none; display: block; }
       state.classList.remove('on');
     }
     $('#btnKeyDelete').hidden = !key;
+    var smsNote = $('#smsKeyNote');
+    if (smsNote) {
+      smsNote.textContent = key
+        ? ('문자 답장도 전화와 같은 OpenAI 키를 써요 · 저장됨 (' + maskKey(key) + ')')
+        : '문자 답장에도 OpenAI 키가 필요해요 — 전화 탭에서 키를 먼저 넣어 주세요';
+      smsNote.classList.toggle('warn', !key);
+    }
   }
   function showKeyError() {
     $('#keyErr').hidden = false;
@@ -1314,17 +2022,21 @@ textarea.inp { resize: none; display: block; }
   /* ============================================================
      wait (벨 울림 지연) → incoming flow
   ============================================================ */
-  var waitState = { deadline: 0, timer: null };
+  var waitState = { deadline: 0, timer: null, kind: 'phone' };
 
-  function startWait(sec) {
+  function startWait(sec, kind) {
+    var isSms = kind === 'sms';
+    waitState.kind = isSms ? 'sms' : 'phone';
     showScreen('wait');
-    $('#waitName').textContent = displayName();
+    $('#waitKind').textContent = isSms ? '문자 예약' : '전화 예약';
+    $('#waitSub').textContent = isSms ? '초 뒤에 문자가 와요' : '초 뒤에 벨이 울려요';
+    $('#waitName').textContent = isSms ? smsDisplayName() : displayName();
     waitState.deadline = Date.now() + sec * 1000;
     $('#waitCount').textContent = String(sec);
     stopWaitTimer();
     waitState.timer = setInterval(function () {
       var left = waitState.deadline - Date.now();
-      if (left <= 0) { stopWaitTimer(); ringNow(); return; }
+      if (left <= 0) { stopWaitTimer(); if (waitState.kind === 'sms') smsArrive(); else ringNow(); return; }
       $('#waitCount').textContent = String(Math.ceil(left / 1000));
     }, 150);
     requestWakeLock();
@@ -1333,10 +2045,11 @@ textarea.inp { resize: none; display: block; }
     if (waitState.timer) { clearInterval(waitState.timer); waitState.timer = null; }
   }
   function onWaitCancel() {
+    var wasSms = waitState.kind === 'sms';
     stopWaitTimer();
     releaseWakeLock();
     showScreen('setup');
-    toast('예약을 취소했어요');
+    toast(wasSms ? '문자 예약을 취소했어요' : '예약을 취소했어요');
   }
 
   function fillIncoming() {
@@ -2355,6 +3068,546 @@ textarea.inp { resize: none; display: block; }
   }
 
   /* ============================================================
+     SMS (갤럭시 다크 문자) — 설정 · 배너 · 대화방 · AI 답장
+  ============================================================ */
+  var K_SMS = {
+    preset: 'fcp_sms_preset', name: 'fcp_sms_name', number: 'fcp_sms_number',
+    first: 'fcp_sms_first', topic: 'fcp_sms_topic', tone: 'fcp_sms_tone', delay: 'fcp_sms_delay'
+  };
+  var SMS_PRESETS = [
+    { id: 'team', chip: '팀장님', name: '팀장님', number: '010-4127-8803',
+      first: '지금 어디야? 회의 10분 뒤에 시작인데 빨리 들어와.',
+      topic: '급한 회의 때문에 지금 나오라고 부르는 팀장님. 회의가 곧 시작하니 바로 들어오라고 다그치고, 도착하면 연락하라고 한다.',
+      tone: '반말·급함' },
+    { id: 'home', chip: '집·가족', name: '엄마', number: '010-3119-2746',
+      first: '오늘 몇 시쯤 와? 저녁 다 됐는데.',
+      topic: '빨리 집에 오라고 걱정하는 엄마. 저녁을 차려 놓고 기다리며, 오는 길에 우유를 사 오라고 부탁한다.',
+      tone: '반말·다정함' },
+    { id: 'hospital', chip: '병원', name: '한빛내과', number: '02-6401-1177',
+      first: '[한빛내과] 오늘 오후 3시 예약 확인 안내드립니다. 5분 전까지 접수해 주세요.',
+      topic: '오늘 오후 3시 예약 시간 안내. 5분 전까지 신분증과 처방전을 챙겨 2층으로 오라고 안내한다.',
+      tone: '존댓말·정중함' },
+    { id: 'client', chip: '거래처', name: '박 부장', number: '010-5860-2314',
+      first: '안녕하세요, 박 부장입니다. 어제 보내주신 견적서 잘 봤습니다.',
+      topic: '견적서 단가 조정 요청. 수량 500 기준으로 단가를 낮출 수 있는지 묻고, 수정본을 오전 중으로 회신받고 싶어 한다.',
+      tone: '존댓말·정중함' }
+  ];
+  function findSmsPreset(id) {
+    for (var i = 0; i < SMS_PRESETS.length; i++) if (SMS_PRESETS[i].id === id) return SMS_PRESETS[i];
+    return null;
+  }
+  var smsCfg = { preset: 'team', name: '', number: '', first: '', topic: '', tone: '', delay: 5 };
+  var smsState = { hist: [], chatOpen: false, busy: false, typing: false, bannerTimer: null, collapseTimer: null, resetTimer: null };
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function smsUid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function smsDisplayName() { return String(smsCfg.name || '').trim() || '알 수 없음'; }
+  function smsDisplayNumber() { return String(smsCfg.number || '').trim() || '번호 없음'; }
+  function hashStrSms(s) {
+    var h = 0; s = String(s || '');
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return Math.abs(h);
+  }
+  var SMS_AVATAR_COLORS = ['#E9A8BC', '#F2A98F', '#B7A6E8', '#8FBDEB', '#8FD2B9', '#EDC27F', '#D7A6D3', '#9DC9DD'];
+  function smsColorFor(name) { return SMS_AVATAR_COLORS[hashStrSms(name) % SMS_AVATAR_COLORS.length]; }
+  function smsInitialOf(name) {
+    var t = String(name || '').trim();
+    if (!t) return '?';
+    try { return Array.from(t)[0]; } catch (e) { return t.charAt(0); }
+  }
+
+  function saveSmsCfg() {
+    LS.set(K_SMS.preset, smsCfg.preset);
+    LS.set(K_SMS.name, smsCfg.name);
+    LS.set(K_SMS.number, smsCfg.number);
+    LS.set(K_SMS.first, smsCfg.first);
+    LS.set(K_SMS.topic, smsCfg.topic);
+    LS.set(K_SMS.tone, smsCfg.tone);
+    LS.set(K_SMS.delay, smsCfg.delay);
+  }
+  function fillSmsInputs() {
+    $('#sName').value = smsCfg.name;
+    $('#sNumber').value = smsCfg.number;
+    $('#sFirst').value = smsCfg.first;
+    $('#sTopic').value = smsCfg.topic;
+    $('#sTone').value = smsCfg.tone;
+  }
+  function loadSmsCfg() {
+    var saved = LS.get(K_SMS.preset, null);
+    if (saved === null) {
+      var p = findSmsPreset('team');
+      smsCfg.preset = 'team';
+      smsCfg.name = p.name; smsCfg.number = p.number; smsCfg.first = p.first;
+      smsCfg.topic = p.topic; smsCfg.tone = p.tone;
+    } else {
+      smsCfg.preset = saved;
+      smsCfg.name = LS.get(K_SMS.name, '');
+      smsCfg.number = LS.get(K_SMS.number, '');
+      smsCfg.first = LS.get(K_SMS.first, '');
+      smsCfg.topic = LS.get(K_SMS.topic, '');
+      smsCfg.tone = LS.get(K_SMS.tone, '');
+      if (smsCfg.preset !== 'custom' && !findSmsPreset(smsCfg.preset)) smsCfg.preset = 'custom';
+    }
+    var d = parseInt(LS.get(K_SMS.delay, '5'), 10);
+    smsCfg.delay = 5;
+    for (var i = 0; i < DELAYS.length; i++) if (DELAYS[i][0] === d) smsCfg.delay = d;
+    if (!String(smsCfg.tone || '').trim()) smsCfg.tone = '존댓말·정중함';
+    fillSmsInputs();
+  }
+  function syncSmsCfgFromInputs() {
+    smsCfg.name = $('#sName').value;
+    smsCfg.number = $('#sNumber').value;
+    smsCfg.first = $('#sFirst').value;
+    smsCfg.topic = $('#sTopic').value;
+    smsCfg.tone = $('#sTone').value;
+    saveSmsCfg();
+  }
+  function buildSmsChips() {
+    var box = $('#smsPresetChips');
+    SMS_PRESETS.concat([{ id: 'custom', chip: '직접 입력' }]).forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.id = p.id;
+      b.textContent = p.chip;
+      b.addEventListener('click', function () { applySmsPreset(p.id); });
+      box.appendChild(b);
+    });
+    var tb = $('#sToneChips');
+    TONES.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.tone = t; b.textContent = t;
+      b.addEventListener('click', function () { smsCfg.tone = t; $('#sTone').value = t; saveSmsCfg(); syncSmsChips(); });
+      tb.appendChild(b);
+    });
+    var db = $('#smsDelayChips');
+    DELAYS.forEach(function (d) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.delay = String(d[0]); b.textContent = d[1];
+      b.addEventListener('click', function () { smsCfg.delay = d[0]; saveSmsCfg(); syncSmsChips(); });
+      db.appendChild(b);
+    });
+  }
+  function syncSmsChips() {
+    $$('#smsPresetChips .chip').forEach(function (b) {
+      var on = b.dataset.id === smsCfg.preset;
+      b.classList.toggle('sel', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $$('#sToneChips .chip').forEach(function (b) {
+      var on = b.dataset.tone === smsCfg.tone;
+      b.classList.toggle('sel', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $$('#smsDelayChips .chip').forEach(function (b) {
+      var on = Number(b.dataset.delay) === smsCfg.delay;
+      b.classList.toggle('sel', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function applySmsPreset(id) {
+    smsCfg.preset = id;
+    var p = findSmsPreset(id);
+    if (p) {
+      smsCfg.name = p.name; smsCfg.number = p.number; smsCfg.first = p.first;
+      smsCfg.topic = p.topic; smsCfg.tone = p.tone;
+    } else {
+      smsCfg.name = ''; smsCfg.number = ''; smsCfg.first = ''; smsCfg.topic = '';
+      if (!smsCfg.tone) smsCfg.tone = '존댓말·정중함';
+    }
+    fillSmsInputs();
+    syncSmsChips();
+    saveSmsCfg();
+  }
+
+  function switchTab(tab) {
+    var isSms = tab === 'sms';
+    state.tab = isSms ? 'sms' : 'phone';
+    var tp = $('#tabPhone'), ts = $('#tabSms');
+    if (tp) { tp.classList.toggle('act', !isSms); tp.setAttribute('aria-selected', !isSms ? 'true' : 'false'); }
+    if (ts) { ts.classList.toggle('act', isSms); ts.setAttribute('aria-selected', isSms ? 'true' : 'false'); }
+    $('#panePhone').hidden = isSms;
+    $('#paneSms').hidden = !isSms;
+  }
+
+  /* ---------- SMS sound / banner ---------- */
+  function playSmsChime(soft) {
+    var ctx = ensureRingCtx();
+    if (!ctx) return;
+    try {
+      var master = ctx.createGain();
+      master.gain.value = soft ? 0.16 : 0.3;
+      master.connect(ctx.destination);
+      var t0 = ctx.currentTime + 0.01;
+      playNote(ctx, master, 1318.5, t0, 0.12, 0.5);
+      playNote(ctx, master, 1760, t0 + 0.12, 0.24, 0.5);
+      setTimeout(function () { try { master.disconnect(); } catch (e) {} }, 900);
+    } catch (e) {}
+  }
+  function onSmsStartClick() {
+    if (state.screen !== 'setup') return;
+    syncSmsCfgFromInputs();
+    unlockRingCtx();
+    if (!getKey()) { switchTab('phone'); showKeyError(); toast('문자도 OpenAI 키가 필요해요'); return; }
+    hideKeyError();
+    if (smsCfg.delay > 0) startWait(smsCfg.delay, 'sms');
+    else smsArrive();
+  }
+  function smsArrive() {
+    stopWaitTimer();
+    releaseWakeLock();
+    stopRing();
+    if (state.screen !== 'setup') showScreen('setup');
+    var first = String(smsCfg.first || '').trim() || '안녕하세요, 잠깐 이야기 가능하세요?';
+    smsState.hist = [{ id: smsUid(), from: 'them', text: first, ts: Date.now() }];
+    smsState.busy = false; smsState.typing = false;
+    renderSmsChat();
+    showSmsBanner(first);
+  }
+  function showSmsBanner(text) {
+    var banner = $('#smsBanner');
+    hideSmsBanner();
+    $('#sbName').textContent = smsDisplayName();
+    $('#sbText').textContent = text;
+    banner.hidden = false;
+    banner.classList.remove('show');
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { if (!banner.hidden) banner.classList.add('show'); });
+    });
+    clearTimeout(smsState.bannerTimer);
+    smsState.bannerTimer = setTimeout(collapseSmsBanner, 7000);
+    playSmsChime(false);
+    vibrate([90, 60, 90, 60, 160]);
+  }
+  function collapseSmsBanner() {
+    clearTimeout(smsState.bannerTimer); smsState.bannerTimer = null;
+    var banner = $('#smsBanner');
+    if (banner.hidden) return;
+    banner.classList.remove('show');
+    clearTimeout(smsState.collapseTimer);
+    smsState.collapseTimer = setTimeout(function () {
+      if (banner.hidden || banner.classList.contains('show')) return;
+      banner.hidden = true;
+      if (smsState.chatOpen) return;
+      $('#spName').textContent = smsDisplayName();
+      $('#smsPill').hidden = false;
+    }, 430);
+  }
+  function hideSmsBanner() {
+    clearTimeout(smsState.bannerTimer); smsState.bannerTimer = null;
+    clearTimeout(smsState.collapseTimer); smsState.collapseTimer = null;
+    var banner = $('#smsBanner');
+    banner.classList.remove('show');
+    banner.hidden = true;
+    var pill = $('#smsPill');
+    if (pill) pill.hidden = true;
+  }
+
+  /* ---------- SMS chat room (Galaxy Messages dark) ---------- */
+  function fmtSmsTime(ts) {
+    try {
+      return new Date(ts).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+    } catch (e) {
+      var d = new Date(ts);
+      var h = d.getHours();
+      return (h < 12 ? '오전 ' : '오후 ') + ((h % 12) || 12) + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+    }
+  }
+  function smsDayLabel(ts) {
+    var d = new Date(ts);
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + ['일', '월', '화', '수', '목', '금', '토'][d.getDay()] + '요일';
+  }
+  function smsDayKey(ts) { var d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); }
+  function buildSmsRow(m) {
+    var me = m.from === 'me';
+    var row = document.createElement('div');
+    row.className = 'msg-row ' + (me ? 'me' : 'them');
+    var bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = m.text;
+    var meta = document.createElement('div');
+    meta.className = 'm-meta';
+    if (me && !m.read) {
+      var un = document.createElement('span');
+      un.className = 'm-unread';
+      un.textContent = '1';
+      un.setAttribute('aria-label', '읽지 않음');
+      meta.appendChild(un);
+    }
+    var t = document.createElement('span');
+    t.className = 'm-time';
+    t.textContent = fmtSmsTime(m.ts || Date.now());
+    meta.appendChild(t);
+    if (me) { row.appendChild(meta); row.appendChild(bubble); }
+    else { row.appendChild(bubble); row.appendChild(meta); }
+    return row;
+  }
+  function buildSmsTypingRow() {
+    var row = document.createElement('div');
+    row.className = 'msg-row them typing';
+    row.setAttribute('aria-label', '입력 중');
+    var b = document.createElement('div');
+    b.className = 'bubble typing-bubble';
+    for (var i = 0; i < 3; i++) { var d = document.createElement('span'); d.className = 't-dot'; b.appendChild(d); }
+    row.appendChild(b);
+    return row;
+  }
+  function renderSmsChat() {
+    var body = $('#chatBody');
+    if (!body) return;
+    body.textContent = '';
+    var hist = smsState.hist || [];
+    if (!hist.length) return;
+    var lastDay = null;
+    hist.forEach(function (m) {
+      var k = smsDayKey(m.ts || Date.now());
+      if (k !== lastDay) {
+        var day = document.createElement('div');
+        day.className = 'day-chip';
+        day.textContent = smsDayLabel(m.ts || Date.now());
+        body.appendChild(day);
+        lastDay = k;
+      }
+      body.appendChild(buildSmsRow(m));
+    });
+    if (smsState.typing) body.appendChild(buildSmsTypingRow());
+  }
+  function scrollSmsChat() {
+    var b = $('#chatBody');
+    if (!b) return;
+    requestAnimationFrame(function () { b.scrollTop = b.scrollHeight; });
+  }
+  function updateSmsSendBtn() {
+    var send = $('#chatSend');
+    if (send) send.disabled = !!smsState.busy;
+    var bar = $('#chatInputBar');
+    var inp = $('#chatInput');
+    if (bar && inp) bar.classList.toggle('has-text', !!inp.value.trim());
+  }
+  function buildSmsSystemPrompt() {
+    var name = smsDisplayName();
+    var num = String(smsCfg.number || '').trim();
+    var tone = String(smsCfg.tone || '').trim() || '자연스럽고 편안한 말투';
+    var topic = String(smsCfg.topic || '').trim() || '특별한 주제 없이 안부를 묻고 편하게 이야기 나누는 문자';
+    var first = String(smsCfg.first || '').trim();
+    var L = [];
+    L.push('너는 지금 사용자에게 문자를 보낸 ' + name + (num ? ' (' + num + ')' : '') + ' 역할로, 실제 휴대폰 문자 메시지를 주고받는 상황극을 한다.');
+    L.push('[말투·분위기] ' + tone);
+    L.push('[대화 주제·상황] ' + topic);
+    if (first) L.push('[첫 문자] 대화가 시작될 때 너는 이미 "' + first + '"라고 문자를 보냈다. 같은 말을 반복하지 말고 그 다음 답장을 이어 가라.');
+    L.push('');
+    L.push('규칙:');
+    L.push('1. 반드시 한국어로, 실제 문자 메시지처럼 짧고 자연스러운 구어체 1~2문장 이내로만 답장하라.');
+    L.push('2. [대화 주제·상황]의 내용과 흐름을 그대로 따르라. 상대가 다른 이야기를 해도 자연스럽게 주제와 상황 쪽으로 대화를 이끌어 가라.');
+    L.push('3. 이모지와 ㅋㅋ·ㅎㅎ 같은 웃음 표현은 어울릴 때만 가끔 써도 된다.');
+    L.push('4. AI라거나 상황극이라는 말은 하지 말고, 설정된 역할·말투를 끝까지 유지하라.');
+    L.push('5. 답장 본문만 출력하라. 따옴표나 이름 접두사는 붙이지 마라.');
+    return L.join('\n');
+  }
+  function buildSmsMessages() {
+    var out = [{ role: 'system', content: buildSmsSystemPrompt() }];
+    (smsState.hist || []).slice(-14).forEach(function (m) {
+      out.push({ role: m.from === 'me' ? 'user' : 'assistant', content: m.text });
+    });
+    return out;
+  }
+  function cleanSmsReply(text) {
+    var s = String(text == null ? '' : text).replace(/\r/g, '');
+    s = s.replace(/^\s+|\s+$/g, '');
+    var pairs = [['"', '"'], ['“', '”'], ['「', '」'], ['『', '』'], ["'", "'"]];
+    for (var i = 0; i < pairs.length; i++) {
+      if (s.length > 2 && s.charAt(0) === pairs[i][0] && s.charAt(s.length - 1) === pairs[i][1]) s = s.slice(1, -1).trim();
+    }
+    var nm = smsDisplayName();
+    if (nm && s.indexOf(nm + ':') === 0) s = s.slice(nm.length + 1).trim();
+    s = s.replace(/\n{3,}/g, '\n\n');
+    return s;
+  }
+  function smsErrText(err) {
+    var status = err && err.status;
+    if (status === 401) return 'OpenAI 키가 올바르지 않아요';
+    if (status === 403) return '이 키로는 아직 쓸 수 없어요';
+    if (status === 429) return 'OpenAI 사용 한도에 걸렸어요';
+    if (status >= 500) return 'OpenAI 서버가 잠시 응답하지 않아요';
+    if (err && err.name === 'AbortError') return '답장이 너무 늦어 멈췄어요';
+    return '인터넷 연결을 확인해 주세요';
+  }
+  async function respondSms() {
+    smsState.busy = true;
+    updateSmsSendBtn();
+    var started = Date.now();
+    var reply = '', errMsg = '';
+    var typingTimer = setTimeout(function () {
+      if (!smsState.busy) return;
+      smsState.typing = true;
+      renderSmsChat(); scrollSmsChat();
+    }, 420);
+    try {
+      var model = String(cfg.model || '').trim() || DEFAULT_MODEL;
+      var res = await fetch(API_CHAT, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + getKey(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: model, messages: buildSmsMessages(), temperature: 0.9 })
+      });
+      if (!res.ok) { var body = null; try { body = await res.json(); } catch (e) {} throw httpError(res.status, body); }
+      var data = await res.json();
+      reply = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+    } catch (err) {
+      errMsg = smsErrText(err);
+    }
+    clearTimeout(typingTimer);
+    smsState.typing = true;
+    renderSmsChat(); scrollSmsChat();
+    var minWait = 1000 + Math.floor(Math.random() * 1500);   // 1~2.5초 뒤 답장
+    var wait = Math.max(0, minWait - (Date.now() - started));
+    if (wait > 0) await sleep(wait);
+    smsState.typing = false;
+    smsState.busy = false;
+    if (reply) {
+      smsState.hist.forEach(function (m) { if (m.from === 'me') m.read = true; });
+      smsState.hist.push({ id: smsUid(), from: 'them', text: cleanSmsReply(reply) || '응, 알겠어.', ts: Date.now() });
+      renderSmsChat(); scrollSmsChat();
+      vibrate([35, 45, 70]);
+      playSmsChime(true);
+    } else {
+      renderSmsChat(); scrollSmsChat();
+      toast(errMsg || '답장을 만들지 못했어요');
+    }
+    updateSmsSendBtn();
+  }
+  function sendSmsChat() {
+    if (!smsState.hist.length || smsState.busy) return;
+    var input = $('#chatInput');
+    var text = input.value.trim();
+    if (!text) return;
+    smsState.hist.push({ id: smsUid(), from: 'me', text: text, ts: Date.now(), read: false });
+    input.value = '';
+    updateSmsSendBtn();
+    renderSmsChat(); scrollSmsChat();
+    respondSms();
+  }
+  function fillSmsChatInfo() {
+    var name = smsDisplayName();
+    var num = String(smsCfg.number || '').trim();
+    $('#chatName').textContent = name;
+    $('#chatNumber').textContent = num;
+    $('#sheetName').textContent = name;
+    $('#sheetNumber').textContent = num || '번호 없음';
+    $('#sheetRole').textContent = String(smsCfg.topic || '').trim() || '주제·상황 메모가 없어요';
+    var av = $('#sheetAvatar');
+    av.textContent = smsInitialOf(name);
+    av.style.background = smsColorFor(name);
+    var head = $('#chatAvatar');
+    head.textContent = smsInitialOf(name);
+    head.style.background = smsColorFor(name);
+  }
+  function closeSmsPopups() {
+    $('#chatInfoSheet').hidden = true;
+    $('#chatMoreMenu').hidden = true;
+    $('#chatSheetDim').hidden = true;
+    $('#chatNameBtn').setAttribute('aria-expanded', 'false');
+    $('#chatMore').setAttribute('aria-expanded', 'false');
+    var r1 = $('#chatReset'); if (r1) r1.classList.remove('confirm');
+    var r2 = $('#sheetReset'); if (r2) r2.classList.remove('confirm');
+  }
+  function openSmsPopup(which) {
+    var wasOpen = !$(which === 'info' ? '#chatInfoSheet' : '#chatMoreMenu').hidden;
+    closeSmsPopups();
+    if (wasOpen) return;
+    fillSmsChatInfo();
+    if (which === 'info') {
+      $('#chatInfoSheet').hidden = false;
+      $('#chatSheetDim').hidden = false;
+      $('#chatNameBtn').setAttribute('aria-expanded', 'true');
+    } else {
+      $('#chatMoreMenu').hidden = false;
+      $('#chatMore').setAttribute('aria-expanded', 'true');
+    }
+  }
+  function resetSmsChat() {
+    var first = String(smsCfg.first || '').trim() || '안녕하세요, 잠깐 이야기 가능하세요?';
+    smsState.hist = [{ id: smsUid(), from: 'them', text: first, ts: Date.now() }];
+    smsState.busy = false; smsState.typing = false;
+    updateSmsSendBtn();
+    renderSmsChat(); scrollSmsChat();
+    toast('새 대화 시작');
+  }
+  function resetSmsClick(btn) {
+    if (!btn.classList.contains('confirm')) {
+      btn.classList.add('confirm');
+      toast('한 번 더 누르면 대화 초기화');
+      clearTimeout(smsState.resetTimer);
+      smsState.resetTimer = setTimeout(function () { btn.classList.remove('confirm'); }, 2500);
+      return;
+    }
+    clearTimeout(smsState.resetTimer);
+    btn.classList.remove('confirm');
+    resetSmsChat();
+    closeSmsPopups();
+  }
+  function openSmsChat() {
+    hideSmsBanner();
+    closeSmsPopups();
+    smsState.chatOpen = true;
+    fillSmsChatInfo();
+    $('#chatInput').value = '';
+    $('#chatOverlay').hidden = false;
+    document.body.classList.add('chat-open');
+    document.documentElement.classList.add('screen-locked');
+    document.body.classList.add('screen-locked');
+    updateSmsSendBtn();
+    renderSmsChat(); scrollSmsChat();
+    try { $('#chatInput').blur(); } catch (e) {}
+  }
+  function closeSmsChat() {
+    closeSmsPopups();
+    $('#chatOverlay').hidden = true;
+    document.body.classList.remove('chat-open');
+    smsState.chatOpen = false;
+    smsState.typing = false;
+    smsState.busy = false;
+    var lock = state.screen !== 'setup';
+    document.documentElement.classList.toggle('screen-locked', lock);
+    document.body.classList.toggle('screen-locked', lock);
+  }
+
+  function bindSms() {
+    var tp = $('#tabPhone'), ts = $('#tabSms');
+    if (tp) tp.addEventListener('click', function () { switchTab('phone'); });
+    if (ts) ts.addEventListener('click', function () { switchTab('sms'); });
+
+    function markSmsCustom() { if (smsCfg.preset !== 'custom') { smsCfg.preset = 'custom'; syncSmsChips(); } }
+    $('#sName').addEventListener('input', function () { smsCfg.name = this.value; markSmsCustom(); saveSmsCfg(); });
+    $('#sNumber').addEventListener('input', function () { smsCfg.number = this.value; markSmsCustom(); saveSmsCfg(); });
+    $('#sFirst').addEventListener('input', function () { smsCfg.first = this.value; markSmsCustom(); saveSmsCfg(); });
+    $('#sTopic').addEventListener('input', function () { smsCfg.topic = this.value; markSmsCustom(); saveSmsCfg(); });
+    $('#sTone').addEventListener('input', function () { smsCfg.tone = this.value; syncSmsChips(); saveSmsCfg(); });
+
+    $('#btnSmsStart').addEventListener('click', onSmsStartClick);
+
+    var banner = $('#smsBanner');
+    banner.addEventListener('click', openSmsChat);
+    banner.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSmsChat(); } });
+    $('#smsPill').addEventListener('click', openSmsChat);
+    $('#spClose').addEventListener('click', function (e) { e.stopPropagation(); hideSmsBanner(); });
+
+    $('#chatBack').addEventListener('click', closeSmsChat);
+    $('#chatSend').addEventListener('click', sendSmsChat);
+    $('#chatInput').addEventListener('input', updateSmsSendBtn);
+    $('#chatInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); sendSmsChat(); }
+    });
+    $('#chatNameBtn').addEventListener('click', function () { openSmsPopup('info'); });
+    $('#chatMore').addEventListener('click', function () { openSmsPopup('more'); });
+    $('#chatSheetDim').addEventListener('click', closeSmsPopups);
+    $('#sheetClose').addEventListener('click', closeSmsPopups);
+    $('#sheetReset').addEventListener('click', function () { resetSmsClick(this); });
+    $('#chatReset').addEventListener('click', function () { resetSmsClick(this); });
+    $('#chatMoreNumber').addEventListener('click', function () { closeSmsPopups(); toast('전화번호 · ' + smsDisplayNumber()); });
+    ['#chatPickPhoto', '#chatToolCamera', '#chatToolPlus', '#chatSticker'].forEach(function (sel) {
+      $(sel).addEventListener('click', function () { toast('문자 시뮬레이션에서는 사진·스티커를 붙일 수 없어요'); });
+    });
+  }
+
+  /* ============================================================
      PWA service worker
   ============================================================ */
   function registerSW() {
@@ -2374,7 +3627,12 @@ textarea.inp { resize: none; display: block; }
     buildChips();
     loadCfg();
     syncChips();
+    buildSmsChips();
+    loadSmsCfg();
+    syncSmsChips();
     bindInputs();
+    bindSms();
+    switchTab('phone');
     updateKeyUI();
     showScreen('setup');
     registerSW();
