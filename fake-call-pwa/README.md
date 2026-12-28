@@ -1,22 +1,24 @@
 # 페이크 콜 — 단독 음성통화 · 갤럭시 다크 문자 PWA
 
 미리 적어 둔 **초기 대사(첫 마디)** 와 **대화 주제·상황**, **말투** 그대로 이어지는 양방향 AI 음성 통화 + **갤럭시 다크 문자**를 합친 웹앱입니다.
-v5: 말을 마친 뒤 침묵 대기를 **0.75초**로 줄이고, 말투에 맞춰 **목소리 감정·톤**(`gpt-4o-mini-tts` `instructions`/`speed`)을 자동 조절합니다.
-상단 세그 탭에서 **전화** / **문자**를 골라 씁니다(OpenAI API 키·모델은 두 탭이 같이 씁니다).
-안드로이드 **크롬 / 삼성 인터넷**에서 실제 마이크(`getUserMedia`)로 말하면
 
-> 내 말 녹음 → Whisper(STT) → GPT 대화 → 상대 목소리(TTS) 재생 → 다시 듣기
+**v6: 전화 통화 엔진을 OpenAI Realtime API (`gpt-realtime-2.1-mini`, GA · WebRTC)로 전면 교체**하고, **목소리 선택 칩을 메인 화면**으로 꺼냈습니다.
+상단 세그 탭에서 **전화** / **문자**를 골라 씁니다(OpenAI API 키는 두 탭이 같이 씁니다).
 
-가 자동으로 반복됩니다. 외부 CDN·라이브러리 의존성은 0개이며, 아래 파일만 있으면 됩니다.
+> 전화를 받으면 브라우저가 OpenAI Realtime API 와 **WebRTC**로 직접 연결되어,
+> 내 말 → AI 대답 → 상대 목소리가 **한 연결 안에서 실시간으로** 오갑니다(말 끝나고 기다리는 시간이 거의 없음).
+> 연결이 안 되면 통화 화면에 원인을 보여 주고, **`기존 방식으로 통화`** 버튼 한 번으로 예전 3단계 엔진(Whisper → GPT → TTS)으로 이어서 통화할 수 있습니다.
+
+외부 CDN·라이브러리 의존성은 0개이며, 아래 파일만 있으면 됩니다.
 
 | 파일 | 역할 |
 |---|---|
 | `index.html` | 앱 전체 (전화·문자·통화 중·대화방 화면 + 로직, 단일 완결형 HTML/CSS/JS) |
 | `manifest.json` | PWA 매니페스트 (`name: 페이크 콜`, `display: standalone`, `theme_color/background_color: #0E0E0E`) |
-| `sw.js` | 오프라인 기본 캐시 서비스 워커 (OpenAI API 호출은 절대 캐시하지 않음) |
+| `sw.js` | 오프라인 기본 캐시 서비스 워커 (OpenAI API 호출은 절대 캐시하지 않음, `CACHE_NAME = fake-call-pwa-v6`) |
 | `icon-192.png`, `icon-512.png` | 다크 + 초록 전화 아이콘 |
 | `make_icons.py` | 아이콘 생성 스크립트 (Playwright + PIL) |
-| `test_pwa.py` | Playwright 테스트 + 스크린샷 (`shots/`) — 390×844, 짧은 뷰포트 390×660·360×640, 문자 흐름 |
+| `test_pwa.py` | Playwright 테스트 + 스크린샷 (`shots/`) — 390×844, 오버플로 매트릭스(360/390/412 × 100/130/150%), Realtime WebRTC 모킹 검증 |
 
 ---
 
@@ -39,22 +41,26 @@ v5: 말을 마친 뒤 침묵 대기를 **0.75초**로 줄이고, 말투에 맞�
    - **이름 · 전화번호**: 한 카드 안의 행으로 정리
    - **초기 대사**: 전화 받자마자 상대가 **딱 한 번** 말하는 첫 마디
    - **대화 주제·상황**: 통화 전체가 이 내용대로 흘러가도록 AI에게 그대로 전달됩니다.
-   - **말투·분위기**: 드롭다운에서 5가지 중 선택하거나 `직접 입력` 선택 후 텍스트로 입력 (시스템 프롬프트에 그대로 들어감)
-   - **세부 설정** *(접이식, 기본 닫힘)*: **벨 울림 지연**(`즉시` / `5초 뒤` / `10초 뒤` / `30초 뒤` / `1분 뒤`) · **말 끝 감지**(`빠름` 0.55초 / `보통` 0.75초 / `여유` 1.15초) · **목소리 톤 자동 조절**(기본 ON — 현재 적용되는 말투·분위기·속도를 바로 보여 줌) · **목소리**(`onyx`/`echo`/`nova`/`shimmer`/`alloy`) · **대화 모델**(기본 `gpt-4o-mini`) · **OpenAI API 키** — 아래 보안 주의사항 참고
+   - **말투·분위기**: 드롭다운에서 5가지 중 선택하거나 `직접 입력` 선택 후 텍스트로 입력 (감정·호흡 연기 지침과 말 속도에 반영)
+   - **목소리** *(v6 · 메인 화면 노출)*: `cedar · 남`, `marin · 여`, `ash`, `coral`, `sage`, `shimmer` **핵심 6개** 중 하나를 바로 누릅니다. (`gpt-realtime-2.1-mini` 가 지원하지 않는 예전 저장값 `onyx`→`cedar`, `nova`→`marin`, `fable`→`ash` 는 자동으로 바꿔 줍니다.)
+   - **세부 설정** *(접이식, 기본 닫힘)*: **벨 울림 지연**(`즉시` / `5초 뒤` / `10초 뒤` / `30초 뒤` / `1분 뒤`) · **말 끝 감지**(`빠름(0.35s)` / `보통(0.50s)` / `여유(0.80s)` — Realtime `server_vad` 의 `silence_duration_ms`) · **목소리 톤 자동 조절**(기본 ON — 현재 적용되는 말투·분위기·속도를 바로 보여 줌) · **통화 엔진**(`실시간 (Realtime)` 기본 / `기존 (3단계)`) · **대화 모델**(Realtime 모드 `gpt-realtime-2.1-mini` 또는 `gpt-realtime-2.1`, 기존 모드 `gpt-4o-mini`) · **OpenAI API 키** — 아래 보안 주의사항 참고
    - API 키가 없으면 화면에 `OpenAI API 키를 먼저 넣어 주세요` 배지가 보이고, 누르면 세부 설정이 열리며 키 칸으로 이동합니다.
-2. **전화 걸려오게 하기** — 누르면 오디오가 잠금 해제되고, 지연 시간 뒤 **수신 화면**이 울립니다. (대기 화면에서 `취소` 가능)
+2. **전화 걸려오게 하기** — 누르면 오디오가 잠금 해제되고, 이 시점에 **마이크 권한과 오디오 요소를 미리 준비**(prewarm)해 모바일 Safari / 삼성 인터넷의 자동 재생 차단을 예방합니다. 지연 시간 뒤 **수신 화면**이 울립니다. (대기 화면에서 `취소` 가능)
 3. **수신 화면** — 중앙 흰 원을 오른쪽으로 밀면 통화, 왼쪽으로 밀면 거절. 좌우의 `통화` / `거절` 버튼을 눌러도 됩니다. 중앙 원을 톡 누르면 벨소리만 음소거.
-4. **통화 중** — 통화를 받으면 초기 대사가 한 번 나오고, 끝나면 자동으로 마이크가 켜집니다(`듣는 중…`).
-   말을 마치고 기본 **0.75초** 조용하면 자동 전송 → `생각 중…` → `상대방 말하는 중…` → 다시 `듣는 중…` 반복.
-   (말 끝 감지는 세부 설정의 `빠름` 0.55초 / `보통` 0.75초 / `여유` 1.15초로 바꿀 수 있습니다.)
-   - 목소리 톤은 **`gpt-4o-mini-tts`** 의 `instructions`·`speed` 로 말투에 맞춰 자동 조절됩니다 — `반말·급함`(긴박·다급, 1.12×) · `존댓말·정중함`(차분·정중, 1.0×) · `반말·다정함`(따뜻·편안, 0.98×) · `존댓말·단호함`(단호·무게감, 1.05×) · `편하게·유쾌함`(밝고 유쾌, 1.06×) · `직접 입력`(입력한 말투 + 대화 주제 앞부분, 1.02×). `gpt-4o-mini-tts` 가 400/404/모델 미지원으로 거절되면 `tts-1`(지시문 제외, 속도 유지)으로 자동 1회 폴백해 통화가 끊기지 않습니다.
-   - 가운데 파형/상태를 **한 번 누르면**: 듣는 중에는 **바로 전송**, 상대가 말하는 중에는 **건너뛰기**
-   - `자막 보기` · `키보드`(말 대신 글로 답하기) 는 작은 알약 버튼으로 필요할 때만 펼칩니다.
-   - 하단: `음소거` · `스피커` · `키패드` · `대기` · 빨간 `통화 종료`
+4. **통화 중 (v6 실시간 엔진)** — 통화를 수락하면 곧바로
+   - `POST /v1/realtime/client_secrets` 로 **임시 키(ephemeral secret)** 를 받고(세션 `type: realtime`, 모델 `gpt-realtime-2.1-mini`, 시스템 지침, `server_vad` 말 끝 감지, `voice`·`speed`),
+   - `RTCPeerConnection` 으로 **WebRTC** 연결을 만들어 `POST /v1/realtime/calls` 로 SDP 를 교환합니다(`oai-events` 데이터 채널 · 원격 소리는 `<audio id="rtRemoteAudio">`).
+   - 데이터 채널이 열리면 **초기 대사**를 지정된 감정·톤 그대로 먼저 말하도록 `response.create` 를 보내고, 이후 상대 말에 바로 이어서 1~2문장으로 답합니다.
+   - 상태 표시: `연결 중…` → `상대방 말하는 중…` → `듣는 중…` (말을 시작하면 끼어들기 허용) — 가운데 파형을 누르면 상대 말을 끊고(`response.cancel`) 바로 듣습니다.
+   - `자막 보기` 로 상대 말의 실시간 자막(`response.output_audio_transcript.delta/done`)을 볼 수 있고, `키보드` 로 글로 답하면 `conversation.item.create` + `response.create` 로 전달됩니다.
+   - 하단: `음소거` · `스피커` · `키패드` · `대기` · 빨간 `통화 종료` — 종료하면 데이터 채널·PeerConnection·마이크 트랙·원격 오디오를 모두 정리합니다.
+   - **연결 실패 시**: 화면에 짧은 한국어 원인(키 오류 · 권한 · 한도 · 서버 · 네트워크 · WebRTC 미지원 등)을 보여 주고 **`기존 방식으로 통화`** 버튼이 나타납니다. 한 번 누르면 같은 통화 화면에서 기존(3단계) 엔진으로 이어서 통화합니다. (`세부 설정`의 `통화 엔진` 에서 처음부터 `기존 (3단계)` 를 고를 수도 있습니다.)
+5. **통화 중 (기존 3단계 엔진)** — `세부 설정 → 통화 엔진 → 기존 (3단계)` 일 때는
+   내 말 녹음 → Whisper(STT) → GPT 대화 → 상대 목소리(TTS `gpt-4o-mini-tts`) 재생 → 다시 듣기 가 반복됩니다. 말투에 맞춰 **감정·톤 지시**(`instructions`)와 **속도**(`speed`)를 자동 조절하고, `gpt-4o-mini-tts` 가 400/404 로 거절되면 `tts-1` 로 1회 자동 폴백합니다.
 
 ### 사용 순서 (갤럭시 다크 문자)
 
-1. 상단 세그 탭에서 **문자**를 고릅니다. (OpenAI 키는 전화 탭과 같은 `fcp_api_key`를 그대로 씀)
+1. 상단 세그 탭에서 **문자**를 고릅니다. (OpenAI 키는 전화 탭과 같은 `fcp_api_key` 를 그대로 씀 — 문자 답장은 기존 `api/chat` 방식 그대로입니다)
    - **보내는 사람**(이름·번호) 프리셋: `팀장님` / `가족` / `병원` / `거래처` / `직접`
    - **초기 문자(첫 메시지)**: 먼저 도착할 문자
    - **대화 주제·상황 메모**: AI 답장이 이어 갈 상황
@@ -77,27 +83,28 @@ v5: 말을 마친 뒤 침묵 대기를 **0.75초**로 줄이고, 말투에 맞�
 
 - **키는 오직 그 휴대폰 브라우저의 `localStorage`(`fcp_api_key`)에만 저장됩니다.**
   이 폴더의 어떤 파일에도 키가 하드코딩되어 있지 않고, 별도 서버로 보내지도 않습니다.
-- 브라우저가 `api.openai.com` 으로 **직접** 호출합니다. (키는 `Authorization: Bearer …` 헤더로만 전송)
+- 브라우저가 `api.openai.com` 으로 **직접** 호출합니다. (키는 `Authorization: Bearer …` 헤더로만 전송 — 임시 키 발급 1회, 이후 SDP 교환은 그 임시 키 `ek_...` 를 씀)
 - 같은 폰·같은 브라우저를 쓰는 사람은 저장된 키를 꺼낼 수 있으니 **화면 잠금**을 유지하고, **공용/타인 기기에서는 쓰지 마세요.**
 - 키가 노출되었다고 생각되면 [platform.openai.com/api-keys](https://platform.openai.com/api-keys) 에서 즉시 폐기(Revoke)하고 새로 발급하세요.
 - 사전 설정 화면의 키 칸은 `password`(마스킹)로 표시되고, 눈 아이콘으로 잠깐 확인하거나 `삭제` 버튼으로 지울 수 있습니다. 저장되면 `저장됨 · sk-••••1234` 처럼 끝 4자리만 보입니다.
 - HTTPS 주소(GitHub Pages 등)에 파일을 올려도 **이 폴더에는 키가 들어 있지 않으므로** 저장소에 키가 올라가지 않습니다. 키는 각자 폰에서 입력하세요.
-- 비용: `gpt-4o-mini-tts` / `whisper-1` / `gpt-4o-mini` 기준 짧은 통화 1회에 **몇 원~수십 원** 수준입니다. OpenAI **Billing**에서 Auto recharge를 꺼 두고 $5 정도 선불 충전으로 쓰는 걸 권합니다.
+- 비용: `gpt-realtime-2.1-mini` 실시간 통화는 오디오 토큰 과금이라 짧은 통화에도 몇 십 원~수백 원 수준이 나올 수 있고, 기존 3단계 엔진(`gpt-4o-mini-tts` / `whisper-1` / `gpt-4o-mini`)은 짧은 통화 1회에 **몇 원~수십 원** 수준입니다. OpenAI **Billing**에서 Auto recharge를 꺼 두고 $5 정도 선불 충전으로 쓰는 걸 권합니다.
 - 브라우저에서 직접 호출하므로, OpenAI 콘솔에서 키 사용 제한이 있다면 일반 키로 발급하면 됩니다.
 
 ### 오프라인 캐시
 
 - `sw.js` 는 **같은 출처의 GET 정적 파일만** 캐시합니다. `api.openai.com` 요청(POST)은 서비스 워커가 건드리지 않으며 캐시에 남지 않습니다.
-- 앱 화면은 오프라인에서도 열리지만, **통화(음성 인식·답변·TTS)는 인터넷 연결이 필요합니다.**
-- 파일을 고쳐 다시 올릴 때는 `sw.js` 의 `CACHE_NAME` 버전(현재 `fake-call-pwa-v5`)을 올려 주세요. 그래야 폰이 새 화면을 받습니다.
+- 앱 화면은 오프라인에서도 열리지만, **통화(실시간 WebRTC 또는 음성 인식·답변·TTS)는 인터넷 연결이 필요합니다.**
+- 파일을 고쳐 다시 올릴 때는 `sw.js` 의 `CACHE_NAME` 버전(현재 `fake-call-pwa-v6`)을 올려 주세요. 그래야 폰이 새 화면을 받습니다.
 
-### 자동 무음 감지(VAD) 조정 팁
+### 말 끝 감지(VAD) 조정 팁
 
-세부 설정의 **말 끝 감지** 칩(기본 `보통` 0.75초)이나 `index.html` 위쪽의 상수로 조절합니다.
+세부 설정의 **말 끝 감지** 칩(기본 `보통(0.50s)`)이 **실시간 엔진의 `server_vad.silence_duration_ms`** 와 기존 엔진의 로컬 무음 감지에 함께 쓰입니다.
 
-- `VAD_SILENCE_MS = 750` — 말을 마친 뒤 이만큼(ms) 조용하면 자동 전송. 말이 짧게 끊기면 `여유`(1150)로, 반응이 느리면 `빠름`(550)으로 바꾸세요.
-- `VAD_THRESHOLD = 0.028` — 이 값 이상의 소리를 '말'로 인식. 주변 소음이 커서 말하지 않아도 반응하면 올리세요.
-- 말을 인식하지 못했을 때는 가운데 파형/상태를 톡 누르면 바로 전송, 상대가 말하는 중에 누르면 건너뛰기, `키보드` 로 글로 답할 수도 있습니다.
+- `빠름(0.35s)` — 말이 짧게 끊겨도 반응이 느리면
+- `보통(0.50s)` — 기본
+- `여유(0.80s)` — 말이 자주 끊기면
+- 기존 엔진에서 말을 인식하지 못하면 가운데 파형/상태를 톡 누르면 바로 전송, 상대가 말하는 중에 누르면 건너뛰기, `키보드` 로 글로 답할 수도 있습니다.
 
 ---
 
@@ -110,9 +117,12 @@ v5: 말을 마친 뒤 침묵 대기를 **0.75초**로 줄이고, 말투에 맞�
 | `fcp_first` | 초기 대사 |
 | `fcp_topic` | 대화 주제·상황 |
 | `fcp_tone` | 말투·분위기 |
-| `fcp_voice`, `fcp_model` | 목소리 / 대화 모델 |
+| `fcp_voice` | 목소리 (`cedar`/`marin`/`ash`/`coral`/`sage`/`shimmer` — 예전 `onyx`/`nova`/`fable` 은 자동 매핑) |
+| `fcp_engine` | 통화 엔진 (`realtime` 기본 / `legacy`) |
+| `fcp_rt_model` | Realtime 대화 모델 (기본 `gpt-realtime-2.1-mini`) |
+| `fcp_model` | 기존(3단계) 엔진 대화 모델 (기본 `gpt-4o-mini`) |
 | `fcp_delay` | 벨 울림 지연(초) |
-| `fcp_vad` | 말 끝 감지 무음 시간(ms: 550 / 750 / 1150) |
+| `fcp_vad` | 말 끝 감지 무음 시간(ms: 350 / 500 / 800) |
 | `fcp_tone_auto` | 목소리 톤 자동 조절 (`1` 켬 / `0` 끔) |
 | `fcp_sms_preset` | 문자 프리셋 id (`team`/`home`/`hospital`/`client`/`custom`) |
 | `fcp_sms_name`, `fcp_sms_number` | 문자 보낸 사람 이름·번호 |
@@ -127,18 +137,19 @@ v5: 말을 마친 뒤 침묵 대기를 **0.75초**로 줄이고, 말투에 맞�
 ## 4. 테스트 (개발용)
 
 ```bash
+LD_LIBRARY_PATH=/workspace/scratch/syslibs/usr/lib/x86_64-linux-gnu \
+PLAYWRIGHT_BROWSERS_PATH=/workspace/scratch/pw-browsers \
 python3 test_pwa.py
 ```
 
 - 390×844 모바일 뷰포트 + **짧은 브라우저 뷰포트(390×660 · 360×640)** + **문자 흐름(배너 → 대화방 → AI 답장)** 을 로컬 HTTP 서버로 페이지를 띄우고 Playwright(Chromium)로 검증합니다.
-- `getUserMedia` / `MediaRecorder` / OpenAI API(`speech`, `transcriptions`, `chat/completions`)는 테스트 안에서만 모킹합니다.
-- 스크린샷: `shots/pwa_setup.png`, `shots/pwa_incoming.png`, `shots/pwa_incoming_short.png`, `shots/pwa_active.png`, `shots/pwa_active_short.png`, `shots/pwa_active_caption.png`, `shots/pwa_sms_banner.png`, `shots/pwa_sms_chat.png`
-- v4 리디자인 검증: 360×740 · 390×844 · 412×915 뷰포트 × 글꼴 100% / 130% / 150% 매트릭스에서 가로 오버플로 0건, 스크린샷 `shots/v4_before_*.png`, `shots/v4_after_phone.png`, `shots/v4_after_sms.png`, `shots/v4_after_phone_details.png`, `shots/v4_after_phone_140.png`
-- v5 검증: 말 끝 감지 칩 3종 전환·`localStorage` 저장·새로고침 유지, 말투 5종+직접 입력 `/v1/audio/speech` 본문(`model: gpt-4o-mini-tts`, `instructions`, `speed`), `gpt-4o-mini-tts` 400 실패 시 `tts-1` 1회 폴백, 칩별 실제 VAD 동작, 세부 설정 스크린샷 `shots/v5_details.png`
+- `getUserMedia` / `MediaRecorder` / Web Audio analyser / **`RTCPeerConnection`(데이터 채널·SDP)·OpenAI API(`speech`, `transcriptions`, `chat/completions`, `realtime/client_secrets`, `realtime/calls`)** 는 테스트 안에서만 모킹합니다.
+- v6 검증: 목소리 칩 6개 메인 노출·클릭·저장·새로고침, 예전 음성 매핑(`onyx`→`cedar`, `nova`→`marin`, `fable`→`ash`), `client_secrets` 본문·헤더(베타 헤더 없음 · `server_vad` · `voice` · `speed` · 긴박한 감정 지시), SDP 교환·데이터 채널 `response.create`·자막 델타·종료 시 정리(누수 0), 연결 실패 3종(401·SDP 500·네트워크)과 `기존 방식으로 통화` 전환, `360/390/412 × 100/130/150%` 가로 오버플로 0건, 콘솔/페이지 에러 0건
+- 스크린샷: `shots/v6_phone_main.png`(메인 화면 목소리 노출), `shots/v6_details.png`(세부 설정), `shots/v6_call_realtime.png`, `shots/v6_realtime_error.png` 외 기존 화면들
 - 이 저장소의 테스트 환경에는 Node가 없어 JS 문법 검사는 `quickjs`의 `new Function(...)` 파싱으로 합니다.
 
 ### 아직 확인하지 못한 것
 
-- **실제 안드로이드 크롬 / 삼성 인터넷 기기**에서의 실제 마이크 권한·에코·발열·지연 시간은 검증하지 못했습니다(모의 스트림으로만 흐름 검증).
-- 테스트 환경에서는 실제 OpenAI API를 호출하지 않았습니다(모킹 응답 사용).
-- 홈 화면 설치(`beforeinstallprompt`), 실기기 진동(`navigator.vibrate`), Wake Lock 동작은 기기에서 한 번 확인이 필요합니다.
+- **실제 안드로이드 크롬 / 삼성 인터넷 기기**에서의 실제 마이크 권한·에코·발열·WebRTC 연결 지연 시간은 검증하지 못했습니다(모의 스트림·모의 RTCPeerConnection 으로만 흐름 검증).
+- 테스트 환경에서는 실제 OpenAI API(Realtime 세션 포함)를 호출하지 않았습니다(모킹 응답 사용 — 실제 `gpt-realtime-2.1-mini` 음성 목록·과금·한국어 억양 품질은 실기기에서 확인 필요).
+- 홈 화면 설치(`beforeinstallprompt`), 실기기 진동(`navigator.vibrate`), Wake Lock, 모바일 브라우저 자동 재생 정책은 기기에서 한 번 확인이 필요합니다.

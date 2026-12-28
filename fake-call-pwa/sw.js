@@ -1,4 +1,4 @@
-/* 페이크 콜 PWA — 오프라인 기본 캐시 서비스 워커
+/* 페이크 콜 PWA — 오프라인 기본 캐시 서비스 워커 (v6: Realtime WebRTC 음성 통화)
  *
  * - 같은 출처(origin)의 GET 정적 파일만 캐시한다.
  * - OpenAI API(api.openai.com)처럼 다른 출처의 요청은 fetch 핸들러가 건드리지 않고
@@ -6,7 +6,7 @@
  */
 'use strict';
 
-var CACHE_NAME = 'fake-call-pwa-v5';
+var CACHE_NAME = 'fake-call-pwa-v6';
 var PRECACHE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (event) {

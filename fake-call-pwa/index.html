@@ -276,6 +276,19 @@ textarea.inp { resize: none; display: block; overflow-y: hidden; }
   font-weight: 700;
 }
 
+/* --- v6: 메인 화면 목소리 선택 칩 (핵심 6개 · 3×2) --- */
+.voice-field { gap: .5rem; }
+.voice-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr)); gap: .3rem; min-width: 0; }
+.voice-chips .chip {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.15rem;
+  padding: 0 .3rem;
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
 /* --- v5: 목소리 톤 자동 조절 스위치 --- */
 .tone-auto-row {
   display: flex;
@@ -763,6 +776,17 @@ textarea.inp { resize: none; display: block; overflow-y: hidden; }
 }
 .pill:active { transform: scale(.95); }
 .pill.on { background: rgba(255, 255, 255, .15); color: rgba(255, 255, 255, .92); }
+
+/* v6: 실시간 연결 실패 시 '기존 방식으로 통화' 전환 버튼 */
+.rt-fallback {
+  flex: none;
+  min-height: 38px; padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, .3); border-radius: 999px;
+  background: rgba(255, 255, 255, .14); color: #FFFFFF;
+  font-size: 12.5px; font-weight: 700; letter-spacing: -0.005em;
+  transition: background .15s, transform .12s;
+}
+.rt-fallback:active { transform: scale(.96); background: rgba(255, 255, 255, .22); }
 
 .captions {
   display: flex; flex-direction: column; gap: 6px;
@@ -1452,6 +1476,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
         </div>
         <input class="inp tone-custom" id="fTone" type="text" autocomplete="off" placeholder="예: 반말·급함, 존댓말·정중함, 다정함" hidden>
       </div>
+      <div class="field voice-field">
+        <span class="lbl">목소리</span>
+        <div class="chips voice-chips" id="voiceChips" role="group" aria-label="목소리"></div>
+      </div>
     </section>
 
     <button type="button" class="key-badge" id="keyBadge">
@@ -1462,7 +1490,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     <details class="adv" id="advPhone">
       <summary class="adv-sum">
         <span class="adv-title">세부 설정</span>
-        <span class="adv-sub" id="advPhoneSub">지연 · 목소리 · 모델 · API 키</span>
+        <span class="adv-sub" id="advPhoneSub">지연 · 엔진 · 모델 · API 키</span>
         <svg class="adv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </summary>
       <div class="adv-body">
@@ -1487,18 +1515,16 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
         </div>
         <div class="hr" aria-hidden="true"></div>
         <div class="adv-sec">
-          <span class="lbl">목소리</span>
-          <div class="chips" id="voiceChips" role="group" aria-label="목소리"></div>
+          <span class="lbl">통화 엔진</span>
+          <div class="chips" id="engineChips" role="group" aria-label="통화 엔진"></div>
         </div>
         <div class="hr" aria-hidden="true"></div>
         <label class="adv-sec field">
           <span class="lbl">대화 모델</span>
-          <input class="inp" id="fModel" type="text" autocomplete="off" spellcheck="false" list="modelList" placeholder="gpt-4o-mini">
+          <input class="inp" id="fModel" type="text" autocomplete="off" spellcheck="false" list="modelList" placeholder="gpt-realtime-2.1-mini">
           <datalist id="modelList">
-            <option value="gpt-4o-mini"></option>
-            <option value="gpt-4o"></option>
-            <option value="gpt-4.1-mini"></option>
-            <option value="gpt-4.1-nano"></option>
+            <option value="gpt-realtime-2.1-mini"></option>
+            <option value="gpt-realtime-2.1"></option>
           </datalist>
         </label>
         <div class="hr" aria-hidden="true"></div>
@@ -1709,6 +1735,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       <button type="button" class="pill" id="btnKeyboard" aria-expanded="false" aria-controls="kbdBar">키보드</button>
     </div>
 
+    <button type="button" class="rt-fallback" id="btnLegacyFallback" hidden>기존 방식으로 통화</button>
+
     <div class="captions" id="captions" aria-live="polite" hidden></div>
 
     <div class="kbd-bar" id="kbdBar" hidden>
@@ -1760,6 +1788,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   </footer>
 
   <audio id="callAudio" playsinline preload="none"></audio>
+  <audio id="rtRemoteAudio" autoplay playsinline></audio>
 </section>
 
 <!-- ================= CHAT OVERLAY (Galaxy Messages dark) ================= -->
@@ -1880,52 +1909,63 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   var K = {
     preset: 'fcp_preset', name: 'fcp_name', number: 'fcp_number', first: 'fcp_first',
     topic: 'fcp_topic', tone: 'fcp_tone', voice: 'fcp_voice', model: 'fcp_model',
+    rtModel: 'fcp_rt_model', engine: 'fcp_engine',
     delay: 'fcp_delay', vad: 'fcp_vad', toneAuto: 'fcp_tone_auto', key: 'fcp_api_key'
   };
 
   var API_SPEECH = 'https://api.openai.com/v1/audio/speech';
   var API_STT = 'https://api.openai.com/v1/audio/transcriptions';
   var API_CHAT = 'https://api.openai.com/v1/chat/completions';
-  // v5: 감정·톤 지시(instructions)를 지원하는 gpt-4o-mini-tts. 실패(400/404/모델 미지원) 시에만 tts-1 로 1회 폴백.
+  // v6: OpenAI Realtime API (GA · WebRTC) — 임시 키 발급 + SDP 교환
+  var API_RT_SECRET = 'https://api.openai.com/v1/realtime/client_secrets';
+  var API_RT_CALLS = 'https://api.openai.com/v1/realtime/calls';
+  // v5: 감정·톤 지시(instructions)를 지원하는 gpt-4o-mini-tts (기존 엔진 전용). 실패(400/404/모델 미지원) 시에만 tts-1 로 1회 폴백.
   var TTS_MODEL = 'gpt-4o-mini-tts';
   var TTS_FALLBACK_MODEL = 'tts-1';
   var STT_MODEL = 'whisper-1';
   var DEFAULT_MODEL = 'gpt-4o-mini';
   var CHAT_MAX_TOKENS = 100;    // 통화 호흡: 짧고 빠른 1~2문장 답변
 
-  // 자동 무음 감지(VAD) 설정
-  var VAD_THRESHOLD = 0.028;    // 정규화 RMS 기준
-  var VAD_SILENCE_MS = 750;     // 말 시작 후 이만큼 조용하면 자동 전송 (v5: 1300 → 750)
-  var VAD_PRESETS = [[550, '빠름'], [750, '보통'], [1150, '여유']];
+  // v6: Realtime 모델 (기본 gpt-realtime-2.1-mini, gpt-realtime-2.1 선택 가능)
+  var RT_MODEL_DEFAULT = 'gpt-realtime-2.1-mini';
+  var RT_MODELS = ['gpt-realtime-2.1-mini', 'gpt-realtime-2.1'];
+  var LEGACY_MODELS = ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1-nano'];
+
+  // 자동 무음 감지(VAD) 설정 — v6: Realtime server_vad 기준 (빠름 0.35s / 보통 0.50s / 여유 0.80s)
+  var VAD_THRESHOLD = 0.028;    // 정규화 RMS 기준 (기존 엔진 로컬 VAD)
+  var VAD_SILENCE_MS = 500;     // 기본 말 끝 감지 = 보통 0.50s
+  var VAD_PRESETS = [[350, '빠름', '0.35s'], [500, '보통', '0.50s'], [800, '여유', '0.80s']];
+  var RT_VAD_THRESHOLD = 0.5;
+  var RT_VAD_PREFIX_MS = 250;
   var MAX_SPEECH_MS = 20000;    // 한 번에 최대 말 길이
   var MAX_WAIT_MS = 25000;      // 말을 시작하지 않으면 조용히 다시 듣기
 
-  // v5: 말투별 감정·톤 연기 지시 + 말 속도 (gpt-4o-mini-tts instructions / speed)
+  // v5/v6: 말투별 감정·톤 연기 지시 + 말 속도 (Realtime instructions·speed / 기존 gpt-4o-mini-tts 동일 사용)
   var TONE_VOICE = {
     '반말·급함': {
       label: '긴박하게',
       speed: 1.12,
-      instructions: '지금 긴박하고 다급한 한국어 전화 통화 상황을 연기한다. 조금 빠르고 숨 가쁘게, 걱정하고 재촉하는 억양으로 말한다. 과장된 연극조가 아니라 현실적인 전화 통화 톤을 유지하고, 문장 사이 호흡을 짧게 끊어 즉시 받아치는 느낌으로 말한다.'
+      instructions: '지금 매우 급하고 다급한 상황이다. 실제로 전화로 다급하게 부르듯이 숨이 살짝 가쁘고 빠른 호흡으로, 걱정·재촉하는 생생한 감정과 억양을 실어 한국어로 짧게 말하라. 절대 안내원이나 AI처럼 차분하게 읽지 마라.'
     },
     '존댓말·정중함': {
       label: '정중하게',
       speed: 1.0,
-      instructions: '차분하고 정중한 한국어 비즈니스 전화 통화 톤을 연기한다. 또렷하고 안정된 속도로, 상대를 배려하는 공손하고 부드러운 억양을 유지한다.'
+      instructions: '차분하고 정중한 한국어 비즈니스 전화 통화다. 실제 사람이 전화로 예의 있게 말하듯 공손하고 부드러운 감정과 억양을 실어, 또렷하고 안정된 호흡으로 한국어 1~2문장만 짧게 말하라. 절대 안내원이나 AI처럼 읽지 마라.'
     },
     '반말·다정함': {
       label: '다정하게',
       speed: 0.98,
-      instructions: '따뜻하고 편안한 가족·친구와의 한국어 전화 통화 톤을 연기한다. 부드러운 억양과 자연스러운 호흡으로, 다정하고 편안하게 말한다.'
+      instructions: '따뜻하고 편안한 가족·친구와의 한국어 전화 통화다. 실제 사람처럼 다정하고 정다운 감정을 담아, 부드러운 억양과 자연스러운 호흡으로 한국어 1~2문장만 짧게 말하라. 절대 AI처럼 차분하게 읽지 마라.'
     },
     '존댓말·단호함': {
       label: '단호하게',
       speed: 1.05,
-      instructions: '단호하고 무게감 있는 한국어 상사·거래처 전화 통화 톤을 연기한다. 핵심만 딱 끊어 말하는 또렷하고 힘 있는 어조를 유지한다.'
+      instructions: '단호하고 무게감 있는 한국어 상사·거래처 전화 통화다. 실제 사람처럼 힘 있고 분명한 감정과 억양으로, 핵심만 딱 끊어 한국어 1~2문장만 짧게 말하라. 절대 안내원이나 AI처럼 읽지 마라.'
     },
     '편하게·유쾌함': {
       label: '유쾌하게',
       speed: 1.06,
-      instructions: '밝고 유쾌하며 살짝 웃음기가 섞인 한국어 전화 통화 톤을 연기한다. 경쾌한 억양으로 편하게 말한다.'
+      instructions: '밝고 유쾌하며 살짝 웃음기가 섞인 한국어 전화 통화다. 실제 사람처럼 경쾌한 감정과 자연스러운 호흡으로 편하게 한국어 1~2문장만 짧게 말하라. 절대 AI처럼 딱딱하게 읽지 마라.'
     }
   };
   var TONE_CUSTOM_SPEED = 1.02;
@@ -1940,27 +1980,50 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     { id: 'team', chip: '팀장님', name: '팀장님', number: '010-4127-8803', label: '직장',
       firstLine: '어, 지금 어디야? 회의 곧 시작하는데 빨리 들어와.',
       topic: '긴급 회의 참석 요청. 회의가 곧 시작하니 지금 바로 들어오라고 다그치고, 도착하면 연락하라고 한다.',
-      tone: '반말·급함', voice: 'onyx',
+      tone: '반말·급함', voice: 'cedar',
       hist: { calls: '14회', last: '3일 전', avg: '2분 이내', msgLabel: '어제 발신 메시지', msg: '회의 자료 3시 전까지 정리해서 보내줘.' } },
     { id: 'home', chip: '가족', name: '집', number: '010-3119-2746', label: '가족',
       firstLine: '여보세요, 나야. 오늘 몇 시쯤 와?',
       topic: '저녁에 몇 시쯤 오는지 묻고, 같이 저녁을 먹으려고 기다린다고 말한 뒤 들어올 때 우유를 사 오라고 당부한다.',
-      tone: '반말·다정함', voice: 'nova',
+      tone: '반말·다정함', voice: 'marin',
       hist: { calls: '38회', last: '어제', avg: '3분 이내', msgLabel: '2일 전 발신 메시지', msg: '저녁에 들를게요. 뭐 필요한 거 있어?' } },
     { id: 'hospital', chip: '병원', name: '병원', number: '02-6401-1177', label: '병원',
       firstLine: '안녕하세요, 한빛내과입니다. 예약 시간 안내드리려고 전화드렸어요.',
       topic: '오늘 오후 3시 예약 시간 안내. 5분 전까지 접수하고, 신분증과 처방전을 챙겨 2층으로 오라고 안내한다.',
-      tone: '존댓말·정중함', voice: 'nova',
+      tone: '존댓말·정중함', voice: 'marin',
       hist: { calls: '3회', last: '42일 전', avg: '1분 이내', msgLabel: '6일 전 발신 메시지', msg: '[한빛내과] 예약 확인 안내드립니다.' } },
     { id: 'client', chip: '거래처', name: '거래처', number: '010-5860-2314', label: '거래처',
       firstLine: '안녕하세요, 박 부장입니다. 어제 보내주신 견적서 잘 봤습니다.',
       topic: '견적서 단가 조정 요청. 수량 500 기준으로 단가를 조금 낮춰 줄 수 있는지 묻고, 수정본을 오전 중으로 회신받고 싶어 한다.',
-      tone: '존댓말·정중함', voice: 'echo',
+      tone: '존댓말·정중함', voice: 'ash',
       hist: { calls: '9회', last: '8일 전', avg: '4분 이내', msgLabel: '2일 전 발신 메시지', msg: '수정 견적서 오늘 오전 중으로 보내드리겠습니다.' } }
   ];
   var CUSTOM = { id: 'custom', chip: '직접' };
   var HIST_DEFAULT = { calls: '2회', last: '18일 전', avg: '1분 이내', msgLabel: '5일 전 발신 메시지', msg: '안녕하세요, 잠깐 통화 가능하세요?' };
-  var VOICES = ['onyx', 'echo', 'nova', 'shimmer', 'alloy'];
+  var VOICES = [
+    { id: 'cedar', label: 'cedar · 남' },
+    { id: 'marin', label: 'marin · 여' },
+    { id: 'ash', label: 'ash' },
+    { id: 'coral', label: 'coral' },
+    { id: 'sage', label: 'sage' },
+    { id: 'shimmer', label: 'shimmer' }
+  ];
+  var VOICE_IDS = VOICES.map(function (v) { return v.id; });
+  // v6: Realtime API 가 받는 음성 전체 (추천 6개 + 예전 저장값 호환)
+  var RT_VOICES_ALLOWED = ['marin', 'cedar', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse', 'alloy'];
+  // v6: gpt-realtime-2.1-mini 가 지원하지 않는 예전 음성 자동 매핑
+  var VOICE_MIGRATE = { onyx: 'cedar', nova: 'marin', fable: 'ash' };
+  var VOICE_DEFAULT = 'cedar';
+  function normalizeVoice(v) {
+    var s = String(v == null ? '' : v).trim().toLowerCase();
+    if (VOICE_MIGRATE[s]) return VOICE_MIGRATE[s];
+    if (RT_VOICES_ALLOWED.indexOf(s) >= 0) return s;
+    return VOICE_DEFAULT;
+  }
+  var ENGINE_OPTIONS = [
+    { id: 'realtime', label: '실시간 (Realtime)' },
+    { id: 'legacy', label: '기존 (3단계)' }
+  ];
   var TONES = ['반말·급함', '존댓말·정중함', '반말·다정함', '존댓말·단호함', '편하게·유쾌함'];
   var CUSTOM_TONE = '__custom';
   var DELAYS = [[0, '즉시'], [5, '5초 뒤'], [10, '10초 뒤'], [30, '30초 뒤'], [60, '1분 뒤']];
@@ -1970,7 +2033,12 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     return null;
   }
 
-  var cfg = { preset: 'team', name: '', number: '', firstLine: '', topic: '', tone: '', voice: 'nova', model: DEFAULT_MODEL, delay: 5, vad: 750, toneAuto: true };
+  var cfg = { preset: 'team', name: '', number: '', firstLine: '', topic: '', tone: '', voice: VOICE_DEFAULT,
+    model: DEFAULT_MODEL, rtModel: RT_MODEL_DEFAULT, engine: 'realtime', delay: 5, vad: VAD_SILENCE_MS, toneAuto: true };
+
+  function currentModel() {
+    return cfg.engine === 'legacy' ? (String(cfg.model || '').trim() || DEFAULT_MODEL) : (String(cfg.rtModel || '').trim() || RT_MODEL_DEFAULT);
+  }
 
   function getKey() { return String(LS.get(K.key, '') || '').trim(); }
   function displayName() { return String(cfg.name || '').trim() || '알 수 없음'; }
@@ -1990,6 +2058,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     LS.set(K.tone, cfg.tone);
     LS.set(K.voice, cfg.voice);
     LS.set(K.model, cfg.model);
+    LS.set(K.rtModel, cfg.rtModel);
+    LS.set(K.engine, cfg.engine === 'legacy' ? 'legacy' : 'realtime');
     LS.set(K.delay, cfg.delay);
     LS.set(K.vad, cfg.vad);
     LS.set(K.toneAuto, cfg.toneAuto === false ? '0' : '1');
@@ -2002,7 +2072,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       var p = findPreset('team');
       cfg.preset = 'team';
       cfg.name = p.name; cfg.number = p.number; cfg.firstLine = p.firstLine;
-      cfg.topic = p.topic; cfg.tone = p.tone; cfg.voice = p.voice;
+      cfg.topic = p.topic; cfg.tone = p.tone; cfg.voice = normalizeVoice(p.voice);
     } else {
       cfg.preset = savedPreset;
       cfg.name = LS.get(K.name, '');
@@ -2010,26 +2080,37 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       cfg.firstLine = LS.get(K.first, '');
       cfg.topic = LS.get(K.topic, '');
       cfg.tone = LS.get(K.tone, '');
-      cfg.voice = LS.get(K.voice, 'nova');
+      var savedVoice = LS.get(K.voice, null);
+      cfg.voice = normalizeVoice(savedVoice === null ? VOICE_DEFAULT : savedVoice);
+      // v6: 지원하지 않는 예전 음성(onyx/nova/fable 등)은 지원 음성으로 자동 매핑해 저장
+      if (savedVoice !== null && savedVoice !== cfg.voice) LS.set(K.voice, cfg.voice);
       if (cfg.preset !== 'custom' && !findPreset(cfg.preset)) cfg.preset = 'custom';
     }
+    // v6: 통화 엔진 — 기본은 실시간(Realtime), 기존(3단계)은 직접 고를 때만
+    cfg.engine = LS.get(K.engine, 'realtime') === 'legacy' ? 'legacy' : 'realtime';
     var m = LS.get(K.model, null);
     cfg.model = (m === null || m === '') ? DEFAULT_MODEL : m;
+    var rm = LS.get(K.rtModel, null);
+    cfg.rtModel = (rm === null || rm === '') ? RT_MODEL_DEFAULT : rm;
     var d = parseInt(LS.get(K.delay, '5'), 10);
     cfg.delay = 5;
     for (var i = 0; i < DELAYS.length; i++) if (DELAYS[i][0] === d) cfg.delay = d;
-    var v = parseInt(LS.get(K.vad, String(VAD_SILENCE_MS)), 10);
+    // v6: 말 끝 감지 350/500/800ms — v5 저장값(550/750/1150)은 새 기준으로 자동 이전
+    var vadSaved = LS.get(K.vad, null);
+    var v = parseInt(vadSaved === null ? String(VAD_SILENCE_MS) : vadSaved, 10);
+    var VAD_MIGRATE = { 550: 350, 750: 500, 1150: 800 };
+    if (VAD_MIGRATE[v]) v = VAD_MIGRATE[v];
     cfg.vad = VAD_SILENCE_MS;
     for (var j = 0; j < VAD_PRESETS.length; j++) if (VAD_PRESETS[j][0] === v) cfg.vad = v;
+    if (vadSaved !== null && String(cfg.vad) !== String(vadSaved)) LS.set(K.vad, cfg.vad);
     cfg.toneAuto = LS.get(K.toneAuto, '1') !== '0';
-    if (VOICES.indexOf(cfg.voice) < 0) cfg.voice = 'nova';
 
     $('#fName').value = cfg.name;
     $('#fNumber').value = cfg.number;
     $('#fFirst').value = cfg.firstLine;
     $('#fTopic').value = cfg.topic;
     $('#fTone').value = cfg.tone;
-    $('#fModel').value = cfg.model;
+    $('#fModel').value = currentModel();
     $('#apiKey').value = getKey();
   }
 
@@ -2040,7 +2121,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     cfg.topic = $('#fTopic').value;
     cfg.tone = $('#fTone').value;
     var model = $('#fModel').value;
-    cfg.model = model;
+    if (cfg.engine === 'legacy') cfg.model = model; else cfg.rtModel = model;
     saveCfg();
   }
 
@@ -2085,11 +2166,17 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       b.addEventListener('click', function () { applyPreset(p.id); });
       box.appendChild(b);
     });
+    // v6: 목소리 칩은 메인 화면(시나리오 카드 하단)에 핵심 6개만
     var vb = $('#voiceChips');
-    VOICES.forEach(function (v) {
+    var voiceItems = VOICES.slice();
+    if (cfg.voice && VOICE_IDS.indexOf(cfg.voice) < 0 && RT_VOICES_ALLOWED.indexOf(cfg.voice) >= 0) {
+      // 예전 저장값 중 호환되는 음성(echo/alloy 등)은 선택 상태가 보이도록 칩을 하나 덧붙인다
+      voiceItems.push({ id: cfg.voice, label: cfg.voice });
+    }
+    voiceItems.forEach(function (v) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.dataset.voice = v; b.textContent = v;
-      b.addEventListener('click', function () { cfg.voice = v; saveCfg(); syncChips(); });
+      b.type = 'button'; b.className = 'chip'; b.dataset.voice = v.id; b.textContent = v.label;
+      b.addEventListener('click', function () { cfg.voice = v.id; saveCfg(); syncChips(); });
       vb.appendChild(b);
     });
     var db = $('#delayChips');
@@ -2102,10 +2189,45 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     var vab = $('#vadChips');
     VAD_PRESETS.forEach(function (v) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.dataset.vad = String(v[0]); b.textContent = v[1];
+      b.type = 'button'; b.className = 'chip'; b.dataset.vad = String(v[0]);
+      b.textContent = v[1] + '(' + v[2] + ')';
       b.addEventListener('click', function () { cfg.vad = v[0]; saveCfg(); syncChips(); });
       vab.appendChild(b);
     });
+    var eb = $('#engineChips');
+    if (eb) {
+      ENGINE_OPTIONS.forEach(function (e) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'chip'; b.dataset.engine = e.id; b.textContent = e.label;
+        b.addEventListener('click', function () { setEngine(e.id); });
+        eb.appendChild(b);
+      });
+    }
+  }
+
+  // v6: 통화 엔진(실시간 Realtime ↔ 기존 Whisper+GPT) 전환 — 모델 입력칸도 엔진에 맞는 값을 보여 준다
+  function setEngine(id) {
+    var eng = id === 'legacy' ? 'legacy' : 'realtime';
+    if (cfg.engine === eng) return;
+    cfg.engine = eng;
+    saveCfg();
+    syncChips();
+  }
+  function syncEngineUI() {
+    var rt = cfg.engine !== 'legacy';
+    var inp = $('#fModel');
+    if (inp) {
+      var want = currentModel();
+      if (inp.value !== want) inp.value = want;
+      inp.placeholder = rt ? RT_MODEL_DEFAULT : DEFAULT_MODEL;
+    }
+    var dl = $('#modelList');
+    if (dl) {
+      dl.textContent = '';
+      (rt ? RT_MODELS : LEGACY_MODELS).forEach(function (mv) {
+        var o = document.createElement('option'); o.value = mv; dl.appendChild(o);
+      });
+    }
   }
 
   // v5: 현재 말투·상태에 맞는 TTS 연기 지시·속도 계산
@@ -2121,8 +2243,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (tone) parts.push('말투·분위기: ' + tone);
     if (topic) parts.push('상황: ' + topic);
     var instructions = parts.length
-      ? ('한국어 전화 통화 음성이다. 다음 말투와 상황을 살려 실제 통화처럼 자연스럽게 연기한다. ' + parts.join('. ') + '.')
-      : '한국어 전화 통화 음성이다. 실제 통화처럼 자연스럽고 편안하게 말한다.';
+      ? ('한국어 전화 통화 음성이다. 실제 사람처럼 자연스러운 감정·호흡·구어체로 1~2문장 짧게 말하라. 다음 말투와 상황을 살려 실제 통화처럼 연기한다. ' + parts.join('. ') + '.')
+      : '한국어 전화 통화 음성이다. 실제 사람처럼 자연스러운 감정·호흡·구어체로 1~2문장 짧게 말하라.';
     return { speed: TONE_CUSTOM_SPEED, instructions: instructions };
   }
   function toneNowText() {
@@ -2158,6 +2280,12 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       b.classList.toggle('sel', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    $$('#engineChips .chip').forEach(function (b) {
+      var on = b.dataset.engine === (cfg.engine === 'legacy' ? 'legacy' : 'realtime');
+      b.classList.toggle('sel', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    syncEngineUI();
     $$('#delayChips .chip').forEach(function (b) {
       var on = Number(b.dataset.delay) === cfg.delay;
       b.classList.toggle('sel', on);
@@ -2188,7 +2316,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       cfg.firstLine = '';
       cfg.topic = '';
       if (!cfg.tone) cfg.tone = '존댓말·정중함';
-      if (VOICES.indexOf(cfg.voice) < 0) cfg.voice = 'nova';
+      if (VOICE_IDS.indexOf(cfg.voice) < 0 && RT_VOICES_ALLOWED.indexOf(cfg.voice) < 0) cfg.voice = VOICE_DEFAULT;
     }
     $('#fName').value = cfg.name;
     $('#fNumber').value = cfg.number;
@@ -2233,7 +2361,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (sBadge) sBadge.hidden = !!key;
     var sub = $('#advPhoneSub');
     if (sub) {
-      sub.textContent = key ? ('API 키 저장됨 · ' + maskKey(key)) : '지연 · 목소리 · 모델 · API 키';
+      sub.textContent = key ? ('API 키 저장됨 · ' + maskKey(key)) : '지연 · 엔진 · 모델 · API 키';
       sub.classList.toggle('ok', !!key);
     }
   }
@@ -2446,6 +2574,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     var wasSms = waitState.kind === 'sms';
     stopWaitTimer();
     releaseWakeLock();
+    stopPrewarm();          // v6: 수신 전에 미리 받아 둔 마이크 스트림 정리
     showScreen('setup');
     toast(wasSms ? '문자 예약을 취소했어요' : '예약을 취소했어요');
   }
@@ -2492,6 +2621,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     state.incomingHandled = true;
     stopRing();
     closeRingCtx();
+    stopPrewarm();          // v6: 받지 않은 전화의 미리 받아 둔 마이크 스트림 정리
     releaseWakeLock();
     showScreen('setup');
     toast(kind === 'block' ? '수신 차단했어요' : kind === 'msg' ? '메시지로 거절했어요' : '전화를 거절했어요');
@@ -2503,6 +2633,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   var call = {
     active: false,
     epoch: 0,
+    engineUsed: 'realtime',
+    rtFailed: false,
     phase: 'idle',
     startedAt: 0,
     timerId: null,
@@ -2612,7 +2744,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   function startTimer(epoch) {
     if (call.timerId) { clearInterval(call.timerId); call.timerId = null; }
     var tick = function () {
-      if (epoch !== call.epoch || !call.active) return;
+      if (!call.active) return;
       var s = Math.floor((Date.now() - call.startedAt) / 1000);
       var el = $('#icTimer');
       if (el) el.textContent = fmtTime(s);
@@ -2639,6 +2771,9 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     $('#icTimer').textContent = '00:00';
     setStatus('연결 중…');
     setPhase('connecting');
+    var fb = $('#btnLegacyFallback');
+    if (fb) fb.hidden = true;
+    rt.capId = null; rt.capText = ''; rt.capIndex = -1;
   }
 
   /* ============================================================
@@ -3170,13 +3305,435 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   }
 
   /* ============================================================
+     v6: OpenAI Realtime API (GA · WebRTC) 통화 엔진
+     - 임시 키(client_secrets) → SDP 교환(/realtime/calls) → oai-events 데이터 채널
+     - GA 규격이므로 베타 헤더 없이 호출한다.
+  ============================================================ */
+  var RT_AUDIO_CONSTRAINTS = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
+  var rt = {
+    pc: null,
+    dc: null,
+    audioEl: null,
+    stream: null,
+    prewarmPromise: null,
+    prewarmError: null,
+    capId: null,
+    capText: '',
+    capIndex: -1
+  };
+
+  function ensureRtAudio() {
+    if (!rt.audioEl) rt.audioEl = $('#rtRemoteAudio');
+    return rt.audioEl;
+  }
+  function stopStream(s) {
+    if (!s) return;
+    try { s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); } catch (e) {}
+  }
+
+  // '전화 걸려오게 하기' 제스처 시점에 미리 마이크 권한과 원격 오디오 요소를 준비해
+  // 모바일 Safari / 삼성 인터넷의 autoplay 차단을 예방한다.
+  function prewarmRealtime() {
+    if (cfg.engine === 'legacy') return;
+    var a = ensureRtAudio();
+    if (a) {
+      try {
+        a.muted = true;
+        var p = a.play();
+        if (p && p.then) p.then(function () { try { a.pause(); } catch (e) {} }, function () {});
+      } catch (e) {}
+    }
+    if (!rt.prewarmPromise && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      rt.prewarmError = null;
+      try {
+        rt.prewarmPromise = navigator.mediaDevices.getUserMedia(RT_AUDIO_CONSTRAINTS).then(function (stream) {
+          return stream;
+        }, function (err) {
+          rt.prewarmError = err || new Error('mic');
+          return null;
+        });
+      } catch (err) {
+        rt.prewarmError = err || new Error('mic');
+        rt.prewarmPromise = null;
+      }
+    }
+  }
+  // 받지 않거나 취소한 전화의 미리 받아 둔 스트림을 정리한다.
+  function stopPrewarm() {
+    var p = rt.prewarmPromise;
+    rt.prewarmPromise = null;
+    rt.prewarmError = null;
+    if (p && p.then) p.then(function (stream) { if (stream) stopStream(stream); }, function () {});
+  }
+
+  function buildRealtimeInstructions() {
+    var name = displayName();
+    var num = String(cfg.number || '').trim();
+    var tone = String(cfg.tone || '').trim() || '자연스럽고 편안한 말투';
+    var topic = String(cfg.topic || '').trim() || '특별한 주제 없이 안부를 묻고 편하게 이야기 나누는 통화';
+    var first = String(cfg.firstLine || '').trim();
+    var plan = voicePlan();
+    var L = [];
+    L.push('너는 지금 사용자에게 전화를 건 ' + name + (num ? ' (' + num + ')' : '') + ' 역할로, 실제 한국어 전화 통화를 하고 있다.');
+    L.push('[말투·분위기] ' + tone);
+    if (cfg.toneAuto !== false && plan.instructions) L.push('[감정·연기 지침] ' + plan.instructions);
+    L.push('[통화 주제·상황] ' + topic);
+    if (first) L.push('[첫 마디] 통화가 시작되면 너는 먼저 "' + first + '"라고 말한다. 그 다음부터는 같은 말을 반복하지 말고 상대의 말에 바로 이어서 대화를 이어 가라.');
+    L.push('');
+    L.push('규칙:');
+    L.push('1. 지금은 실제 전화 통화다. 실제 전화 통화처럼 1~2문장으로 짧고 자연스럽게 즉시 받아쳐라. 상대의 마지막 말에 바로 이어지는 구어체 한국어로만 답하라. 호흡은 짧고 자연스럽게.');
+    L.push('2. [통화 주제·상황]의 내용과 흐름을 그대로 따르라. 상대가 다른 이야기를 해도 자연스럽게 주제와 상황 쪽으로 대화를 이끌어 가라.');
+    L.push('3. 이모지, 마크다운, 괄호 지문(행동·표정 묘사), ㅋㅋ·ㅎㅎ 같은 웃음 표현은 절대 쓰지 마라.');
+    L.push('4. 목소리로 말하는 것이므로 기호나 영문 약어 없이 말하듯 자연스럽게 말하라.');
+    L.push('5. 절대 안내원이나 AI처럼 차분하게 읽지 마라. 실제 사람처럼 자연스러운 감정·호흡·구어체로 1~2문장만 말하라.');
+    return L.join('\n');
+  }
+
+  function buildRealtimeInitialInstructions() {
+    var first = String(cfg.firstLine || '').trim();
+    var tone = String(cfg.tone || '').trim() || '자연스럽고 편안한 말투';
+    var plan = voicePlan();
+    var L = [];
+    L.push('지금 전화 통화가 막 연결되었다. 너는 전화를 건 사람답게 첫 마디를 먼저 말한다.');
+    L.push('[말투·분위기] ' + tone);
+    if (cfg.toneAuto !== false && plan.instructions) L.push('[감정·연기 지침] ' + plan.instructions);
+    L.push('첫 마디(그대로 말할 것): "' + first + '"');
+    L.push('위 감정·톤과 말투를 살려 실제 사람이 전화로 말하듯 자연스럽게 이 첫 마디만 그대로 말하라. 문장을 바꾸거나 덧붙이지 마라.');
+    return L.join('\n');
+  }
+
+  // POST /v1/realtime/client_secrets 본문 (GA 규격 · 베타 헤더 없음)
+  function buildRealtimeSessionBody() {
+    var plan = voicePlan();
+    var voice = normalizeVoice(cfg.voice);
+    var model = String(cfg.rtModel || '').trim() || RT_MODEL_DEFAULT;
+    return {
+      session: {
+        type: 'realtime',
+        model: model,
+        instructions: buildRealtimeInstructions(),
+        audio: {
+          input: {
+            turn_detection: {
+              type: 'server_vad',
+              threshold: RT_VAD_THRESHOLD,
+              prefix_padding_ms: RT_VAD_PREFIX_MS,
+              silence_duration_ms: vadSilenceMs(),
+              create_response: true,
+              interrupt_response: true
+            }
+          },
+          output: {
+            voice: voice,
+            speed: plan.speed
+          }
+        }
+      }
+    };
+  }
+
+  function sendRtEvent(obj) {
+    if (!rt.dc) return false;
+    try {
+      if (rt.dc.readyState && rt.dc.readyState !== 'open') return false;
+      rt.dc.send(JSON.stringify(obj));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function rtErrorText(err, stage) {
+    var status = err && err.status;
+    var code = err && err.code;
+    var name = (err && err.name) || '';
+    var message = (err && err.message) || '';
+    if (stage === 'mic' || name === 'NotAllowedError' || name === 'SecurityError') {
+      return '마이크를 쓸 수 없어요. 주소창의 마이크 권한을 허용한 뒤 다시 시도해 주세요.';
+    }
+    if (code === 'no-webrtc') return '이 브라우저는 실시간 통화(WebRTC)를 지원하지 않아요.';
+    if (code === 'no-secret') return '실시간 연결 키(ephemeral)를 받지 못했어요.';
+    if (status === 401) return 'OpenAI 키가 올바르지 않아요. 설정에서 키를 확인해 주세요.';
+    if (status === 403) return '이 키로는 실시간 통화를 쓸 수 없어요. OpenAI 결제·권한을 확인해 주세요.';
+    if (status === 429) return 'OpenAI 사용 한도에 걸렸어요. 잠시 뒤 다시 시도해 주세요.';
+    if (status >= 500) return 'OpenAI 서버가 잠시 응답하지 않아요.';
+    if (status === 400 || status === 404) return '실시간 통화 설정이 거절됐어요' + (message ? ' (' + String(message).slice(0, 80) + ')' : '') + '.';
+    if (code === 'ice-failed' || code === 'dc-error' || code === 'dc-closed') return '실시간 연결이 끊겼어요.';
+    if (name === 'TypeError' || stage === 'net') return '인터넷 연결을 확인해 주세요.';
+    if (stage === 'sdp' || stage === 'rtc' || stage === 'secret') return '실시간 연결을 맺지 못했어요.';
+    return '실시간 연결에 실패했어요.';
+  }
+
+  // 실시간 연결 실패: 화면에 원인을 보여 주고 '기존 방식으로 통화' 버튼을 띄운다.
+  function rtFail(epoch, err, stage) {
+    if (epoch !== call.epoch || !call.active) return;
+    call.epoch++;              // 진행 중인 실시간 비동기 흐름 무효화 (타이머는 call.active 로 계속)
+    teardownRealtime();
+    call.rtFailed = true;
+    setPhase('error');
+    setStatus('실시간 연결 실패');
+    var msg = rtErrorText(err, stage);
+    addCaption('err', msg);
+    addCaption('err', '아래 "기존 방식으로 통화" 버튼을 한 번 누르면 바로 이어서 통화할 수 있어요.');
+    if (!call.captionOpen) setCaptionsOpen(true);
+    var fb = $('#btnLegacyFallback');
+    if (fb) fb.hidden = false;
+  }
+
+  function teardownRealtime() {
+    var dc = rt.dc; rt.dc = null;
+    if (dc) {
+      try { dc.onopen = null; dc.onmessage = null; dc.onerror = null; dc.onclose = null; } catch (e) {}
+      try { dc.close(); } catch (e) {}
+    }
+    var pc = rt.pc; rt.pc = null;
+    if (pc) {
+      try { pc.ontrack = null; pc.onconnectionstatechange = null; } catch (e) {}
+      try { pc.close(); } catch (e) {}
+    }
+    var a = rt.audioEl || ensureRtAudio();
+    if (a) {
+      try { a.pause(); } catch (e) {}
+      try { a.srcObject = null; } catch (e) {}
+    }
+    var s = rt.stream; rt.stream = null;
+    if (s) stopStream(s);
+    if (call.micStream === s) call.micStream = null;
+    rt.capId = null; rt.capText = ''; rt.capIndex = -1;
+  }
+
+  function rtTranscriptDelta(delta, itemId) {
+    if (!delta) return;
+    if (!rt.capId || (itemId && rt.capId !== itemId)) {
+      rt.capId = itemId || ('rt-' + Date.now());
+      rt.capText = delta;
+      addCaption('opp', rt.capText);
+      rt.capIndex = call.captions.length - 1;
+    } else {
+      rt.capText += delta;
+      var c = call.captions[rt.capIndex];
+      if (c) { c.text = rt.capText; renderCaptions(); }
+      else { addCaption('opp', rt.capText); rt.capIndex = call.captions.length - 1; }
+    }
+  }
+  function rtTranscriptDone(transcript, itemId) {
+    if (transcript) {
+      var cur = call.captions[rt.capIndex];
+      if (cur && rt.capId) { cur.text = transcript; renderCaptions(); }
+      else addCaption('opp', transcript);
+    }
+    rt.capId = null; rt.capText = ''; rt.capIndex = -1;
+  }
+
+  function onRealtimeEvent(epoch, ev) {
+    if (epoch !== call.epoch || !call.active || !ev) return;
+    var type = ev.type || '';
+    if (type === 'response.created' || type === 'output_audio_buffer.started') {
+      if (call.phase !== 'error' && !call.muted && !call.onHold) { setPhase('speaking'); setStatus('상대방 말하는 중…'); }
+      return;
+    }
+    if (type === 'response.output_audio_transcript.delta' || type === 'response.audio_transcript.delta') {
+      rtTranscriptDelta(ev.delta || '', ev.item_id || ev.response_id || '');
+      return;
+    }
+    if (type === 'response.output_audio_transcript.done' || type === 'response.audio_transcript.done') {
+      rtTranscriptDone(ev.transcript || '', ev.item_id || ev.response_id || '');
+      return;
+    }
+    if (type === 'input_audio_buffer.speech_started') {
+      // 상대가 말하는 중이어도 끼어들기(barge-in)를 자연스럽게 허용
+      rt.capId = null; rt.capText = ''; rt.capIndex = -1;
+      if (call.phase !== 'error' && !call.muted && !call.onHold) { setPhase('listening'); setStatus('듣는 중…'); }
+      return;
+    }
+    if (type === 'response.done' || type === 'output_audio_buffer.stopped') {
+      if (call.phase === 'speaking' && !call.muted && !call.onHold) { setPhase('listening'); setStatus('듣는 중…'); }
+      return;
+    }
+    if (type === 'error') {
+      var m = (ev.error && ev.error.message) || '실시간 오류';
+      addCaption('err', '실시간 오류: ' + String(m).slice(0, 140));
+      return;
+    }
+  }
+
+  function onRealtimeOpen(epoch) {
+    if (epoch !== call.epoch || !call.active) return;
+    var first = String(cfg.firstLine || '').trim();
+    if (first) {
+      // 초기 대사: 지정된 감정/톤으로 그대로 먼저 말하도록 response.create 를 즉시 보낸다
+      sendRtEvent({ type: 'response.create', response: { instructions: buildRealtimeInitialInstructions() } });
+      setPhase('speaking');
+      setStatus('상대방 말하는 중…');
+    } else {
+      setPhase('listening');
+      setStatus('듣는 중…');
+    }
+  }
+
+  async function startRealtimeCall(epoch) {
+    var apiKey = getKey();
+    if (!apiKey) { rtFail(epoch, { status: 401 }, 'key'); return; }
+    if (typeof window.RTCPeerConnection !== 'function') { rtFail(epoch, { code: 'no-webrtc' }, 'webrtc'); return; }
+    setPhase('connecting');
+    setStatus('연결 중…');
+
+    // 1) 마이크 — '전화 걸려오게 하기'에서 미리 받아 둔 스트림을 재사용
+    var pending = rt.prewarmPromise;
+    rt.prewarmPromise = null;
+    var stream = null;
+    if (pending) { try { stream = await pending; } catch (e) { stream = null; } }
+    if (epoch !== call.epoch || !call.active) { if (stream) stopStream(stream); return; }
+    if (!stream) {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { rtFail(epoch, { code: 'mic' }, 'mic'); return; }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(RT_AUDIO_CONSTRAINTS);
+      } catch (err) {
+        rtFail(epoch, err || new Error('mic'), 'mic');
+        return;
+      }
+      if (epoch !== call.epoch || !call.active) { stopStream(stream); return; }
+    }
+    call.micStream = stream;
+    rt.stream = stream;
+    try { stream.getTracks().forEach(function (t) { t.enabled = !call.muted; }); } catch (e) {}
+
+    // 2) 임시 키(ephemeral secret) 발급 — POST /v1/realtime/client_secrets
+    var secretRes;
+    try {
+      secretRes = await fetch(API_RT_SECRET, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildRealtimeSessionBody())
+      });
+    } catch (err) {
+      rtFail(epoch, err, 'net');
+      return;
+    }
+    if (epoch !== call.epoch || !call.active) return;
+    if (!secretRes.ok) {
+      var errBody = null; try { errBody = await secretRes.json(); } catch (e) {}
+      rtFail(epoch, httpError(secretRes.status, errBody), 'secret');
+      return;
+    }
+    var secretData = null;
+    try { secretData = await secretRes.json(); } catch (e) { secretData = null; }
+    if (epoch !== call.epoch || !call.active) return;
+    var ephemeral = (secretData && (secretData.value || (secretData.client_secret && secretData.client_secret.value))) || '';
+    if (!ephemeral) { rtFail(epoch, { code: 'no-secret' }, 'secret'); return; }
+
+    // 3) RTCPeerConnection · 원격 오디오 · 데이터 채널(oai-events)
+    var pc;
+    try { pc = new window.RTCPeerConnection(); } catch (err) { rtFail(epoch, { code: 'no-webrtc' }, 'webrtc'); return; }
+    rt.pc = pc;
+    var audio = ensureRtAudio();
+    pc.ontrack = function (ev) {
+      if (epoch !== call.epoch || !call.active || rt.pc !== pc) return;
+      var st = (ev && ev.streams && ev.streams[0]) || null;
+      if (!st && ev && ev.track && window.MediaStream) { try { st = new MediaStream([ev.track]); } catch (e) { st = null; } }
+      if (st && audio) {
+        audio.muted = false;
+        audio.srcObject = st;
+        audio.volume = call.speaker ? 1 : 0.55;
+        try { var pr = audio.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+      }
+    };
+    pc.onconnectionstatechange = function () {
+      if (epoch !== call.epoch || !call.active || rt.pc !== pc) return;
+      if (pc.connectionState === 'failed') rtFail(epoch, { code: 'ice-failed' }, 'rtc');
+    };
+    try {
+      stream.getTracks().forEach(function (t) { pc.addTrack(t, stream); });
+    } catch (err) { rtFail(epoch, err, 'rtc'); return; }
+
+    var dc;
+    try { dc = pc.createDataChannel('oai-events'); } catch (err) { rtFail(epoch, err, 'rtc'); return; }
+    rt.dc = dc;
+    dc.onopen = function () {
+      if (epoch !== call.epoch || !call.active || rt.dc !== dc) return;
+      onRealtimeOpen(epoch);
+    };
+    dc.onmessage = function (ev) {
+      if (epoch !== call.epoch || !call.active || rt.dc !== dc) return;
+      var data = null;
+      try { data = JSON.parse(ev.data); } catch (e) { return; }
+      onRealtimeEvent(epoch, data);
+    };
+    dc.onerror = function () {
+      if (epoch !== call.epoch || !call.active || rt.dc !== dc) return;
+      rtFail(epoch, { code: 'dc-error' }, 'rtc');
+    };
+    dc.onclose = function () {
+      if (epoch !== call.epoch || !call.active || rt.dc !== dc) return;
+      if (call.phase !== 'error') rtFail(epoch, { code: 'dc-closed' }, 'rtc');
+    };
+
+    // 4) SDP offer → POST /v1/realtime/calls → answer
+    var offer, answerSdp;
+    try {
+      offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+    } catch (err) { rtFail(epoch, err, 'sdp'); return; }
+    if (epoch !== call.epoch || !call.active) return;
+
+    var sdpRes;
+    try {
+      sdpRes = await fetch(API_RT_CALLS, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + ephemeral, 'Content-Type': 'application/sdp' },
+        body: offer.sdp
+      });
+    } catch (err) { rtFail(epoch, err, 'net'); return; }
+    if (epoch !== call.epoch || !call.active) return;
+    if (!sdpRes.ok) {
+      var errTxt = ''; try { errTxt = await sdpRes.text(); } catch (e) {}
+      var eb = null; try { eb = JSON.parse(errTxt); } catch (e) {}
+      rtFail(epoch, httpError(sdpRes.status, eb), 'sdp');
+      return;
+    }
+    try { answerSdp = await sdpRes.text(); } catch (err) { rtFail(epoch, err, 'sdp'); return; }
+    if (epoch !== call.epoch || !call.active) return;
+    try {
+      await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+    } catch (err) { rtFail(epoch, err, 'sdp'); return; }
+  }
+
+  // 실시간 연결 실패 후 '기존 방식으로 통화' 버튼 → 같은 통화 화면에서 기존(Whisper+GPT) 엔진으로 이어 간다
+  function switchToLegacy() {
+    if (!call.active) return;
+    call.epoch++;               // 진행 중인 실시간 비동기 흐름 무효화
+    teardownRealtime();
+    stopPrewarm();
+    call.engineUsed = 'legacy';
+    call.rtFailed = false;
+    call.fatal = false;
+    call.initialStarted = false;
+    call.msgs = [];
+    call.muted = false;
+    call.onHold = false;
+    call.micStream = null;
+    call.micPromise = null;
+    call.micError = null;
+    call.micSrc = null; call.analyser = null; call.micBuf = null;
+    call.listen = null;
+    if (call.resumeTimer) { clearTimeout(call.resumeTimer); call.resumeTimer = null; }
+    var epoch = ++call.epoch;
+    resetCallUI();
+    setControlState($('#ctlMute'), false);
+    setControlState($('#ctlHold'), false);
+    startTimer(epoch);
+    beginLegacyCall(epoch);
+    toast('기존 방식으로 전환했어요');
+  }
+
+  /* ============================================================
      call lifecycle
   ============================================================ */
   function beginCall() {
     var epoch = ++call.epoch;
     call.active = true;
     call.fatal = false;
+    call.rtFailed = false;
     call.initialStarted = false;
+    call.engineUsed = (cfg.engine === 'legacy') ? 'legacy' : 'realtime';
     call.startedAt = Date.now();
     call.msgs = [];
     call.muted = false;
@@ -3195,10 +3752,18 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     startTimer(epoch);
     requestWakeLock();
 
+    if (call.engineUsed === 'realtime') {
+      startRealtimeCall(epoch);   // v6: 기본 = OpenAI Realtime API (WebRTC)
+      return;
+    }
+    beginLegacyCall(epoch);
+  }
+
+  // 기존(v4/v5) 3단계 엔진 — Whisper(STT) → GPT 대화 → gpt-4o-mini-tts
+  function beginLegacyCall(epoch) {
     // 사용자 제스처(통화 수락) 안에서 미리 준비
     ensureMicCtx();
     call.micPromise = ensureMic(epoch);   // 권한 요청은 초기 대사와 병행
-
     speakInitial(epoch);
   }
 
@@ -3225,6 +3790,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     call.listen = null;
     if (call.resumeTimer) { clearTimeout(call.resumeTimer); call.resumeTimer = null; }
     if (call.timerId) { clearInterval(call.timerId); call.timerId = null; }
+
+    // v6: Realtime WebRTC 정리 — dc.close() · pc.close() · 마이크 트랙 stop() · <audio>.srcObject = null
+    teardownRealtime();
+    stopPrewarm();
 
     // 마이크: 모든 트랙 stop
     if (call.micStream) {
@@ -3258,6 +3827,14 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (!call.active) return;
     var epoch = call.epoch;
     var ph = call.phase;
+    if (call.engineUsed === 'realtime') {
+      if (ph === 'speaking') {
+        sendRtEvent({ type: 'response.cancel' });   // 상대 말 끊고 바로 듣기
+        setPhase('listening');
+        setStatus('듣는 중…');
+      }
+      return;
+    }
     if (ph === 'listening') {
       var l = call.listen;
       if (l) {
@@ -3288,6 +3865,13 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (call.micStream) {
       try { call.micStream.getTracks().forEach(function (t) { t.enabled = !call.muted; }); } catch (e) {}
     }
+    if (call.engineUsed === 'realtime') {
+      if (call.phase === 'error') return;
+      if (call.onHold) return;
+      if (call.muted) { setPhase('muted'); setStatus('음소거됨'); }
+      else { setPhase('listening'); setStatus('듣는 중…'); }
+      return;
+    }
     if (call.muted) {
       if (call.listen) cancelListen(call.listen);
       if (call.phase === 'listening' || call.phase === 'connecting') {
@@ -3303,6 +3887,16 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (!call.active) return;
     call.onHold = !call.onHold;
     setControlState($('#ctlHold'), call.onHold);
+    if (call.engineUsed === 'realtime') {
+      if (call.micStream) {
+        try { call.micStream.getTracks().forEach(function (t) { t.enabled = !call.onHold && !call.muted; }); } catch (e) {}
+      }
+      if (call.phase === 'error') return;
+      if (call.onHold) { setPhase('hold'); setStatus('대기 중'); }
+      else if (call.muted) { setPhase('muted'); setStatus('음소거됨'); }
+      else { setPhase('listening'); setStatus('듣는 중…'); }
+      return;
+    }
     if (call.onHold) {
       if (call.listen) cancelListen(call.listen);
       if (call.resumeTimer) { clearTimeout(call.resumeTimer); call.resumeTimer = null; }
@@ -3320,6 +3914,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     call.speaker = !call.speaker;
     setControlState($('#ctlSpeaker'), call.speaker);
     if (call.audioEl) call.audioEl.volume = call.speaker ? 1 : 0.55;
+    var ra = ensureRtAudio();
+    if (ra) ra.volume = call.speaker ? 1 : 0.55;
   }
 
   function toggleKeypad() {
@@ -3361,6 +3957,12 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (!text) return;
     var epoch = call.epoch;
     input.value = '';
+    if (call.engineUsed === 'realtime') {
+      addCaption('me', text);
+      sendRtEvent({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: text }] } });
+      sendRtEvent({ type: 'response.create' });
+      return;
+    }
     if (call.listen) cancelListen(call.listen);
     if (call.resumeTimer) { clearTimeout(call.resumeTimer); call.resumeTimer = null; }
     if (call.phase === 'speaking') interruptCurrent();
@@ -3377,6 +3979,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     unlockRingCtx();       // 사용자 제스처에서 AudioContext 잠금 해제
     if (!getKey()) { showKeyError(); return; }
     hideKeyError();
+    prewarmRealtime();     // v6: 수신 전에 마이크 권한·오디오 요소를 미리 준비 (모바일 autoplay 차단 예방)
     if (cfg.delay > 0) startWait(cfg.delay);
     else ringNow();
   }
@@ -3420,7 +4023,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       saveCfg();
       syncToneAutoUI();
     });
-    $('#fModel').addEventListener('input', function () { cfg.model = this.value; saveCfg(); });
+    $('#fModel').addEventListener('input', function () {
+      if (cfg.engine === 'legacy') cfg.model = this.value; else cfg.rtModel = this.value;
+      saveCfg();
+    });
     ['#fFirst', '#fTopic', '#sFirst', '#sTopic'].forEach(function (sel) {
       $(sel).addEventListener('input', function () { fitTextarea(this); });
     });
@@ -3461,6 +4067,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     });
 
     $('#btnEnd').addEventListener('click', endCall);
+    $('#btnLegacyFallback').addEventListener('click', switchToLegacy);
     $('#btnCaption').addEventListener('click', function () { setCaptionsOpen(!call.captionOpen); });
     $('#btnKeyboard').addEventListener('click', function () { setKeyboardOpen(!call.keyboardOpen); });
     $('#kbdSend').addEventListener('click', sendTypedText);
@@ -4100,9 +4707,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   ============================================================ */
   function init() {
     call.audioEl = $('#callAudio');
+    ensureRtAudio();
     buildToneSelects();
+    loadCfg();          // v6: 저장값(음성 매핑 포함)을 먼저 읽고 목소리 칩을 만든다
     buildChips();
-    loadCfg();
     syncChips();
     buildSmsChips();
     loadSmsCfg();
