@@ -2900,6 +2900,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     L.push('3. 이모지, 마크다운, 괄호 지문(행동·표정 묘사), ㅋㅋ·ㅎㅎ 같은 웃음 표현은 절대 쓰지 마라.');
     L.push('4. 목소리로 읽어 줄 글이므로 기호나 영문 약어 없이 말하듯 자연스럽게 써라.');
     L.push('5. 답변 문장만 출력하라.');
+    L.push('6. 통화는 짧게 끝낸다. 서너 번 주고받으면 용건을 정리하고 자연스럽게 끝인사를 하라. 새 질문을 계속 만들어 통화를 끌지 마라.');
     return L.join('\n');
   }
   function buildMessages() {
@@ -3408,7 +3409,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   ============================================================ */
   var RT_AUDIO_CONSTRAINTS = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
   var RT_CONN_SLOW_MS = 2500;    // v7: 연결이 이만큼 지연되면 자막에 '오디오 연결 대기 중…' 진단
-  var RT_INIT_GUARD_MS = 4500;   // v8: 첫 마디 재생 중 마이크 잠금(에코·오인식 차단) 안전 타이머 — 최대 4.5초 뒤 반드시 해제
+  var RT_INIT_GUARD_MS = 9000;   // v9: 첫 마디 재생 중 마이크 잠금 안전 타이머 — 보통은 재생 종료(output_audio_buffer.stopped)에서 풀리고, 최대 9초 뒤 반드시 해제
+  var RT_WRAP_AFTER_RESPONSES = 4;   // v9: 상대(AI)가 첫 마디 포함 4번 말하면 마무리 단계로
+  var RT_WRAP_AFTER_MS = 70000;      // v9: 또는 통화 70초가 지나면 마무리 단계로
+  var RT_HANGUP_DELAY_MS = 1200;     // v9: 끝인사 재생이 끝나고 상대가 끊기까지
   var rt = {
     pc: null,
     dc: null,
@@ -3517,7 +3521,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     L.push('[말투·분위기] ' + tone);
     if (cfg.toneAuto !== false && plan.instructions) L.push('[감정·연기 지침] ' + plan.instructions);
     L.push('[통화 주제·상황] ' + topic);
-    if (first) L.push('[첫 마디] 통화가 시작되면 너는 먼저 "' + first + '"라고 말한다. 그 다음부터는 같은 말을 반복하지 말고 상대의 말에 바로 이어서 대화를 이어 가라.');
+    if (first) L.push('[첫 마디] 통화를 시작하며 너는 이미 "' + first + '" 취지로 말했다. 이 첫 마디나 비슷한 말을 다시 하지 말고, 상대의 대답에 바로 이어서 다음 이야기로 넘어가라.');
     L.push('');
     L.push('규칙:');
     L.push('1. 지금은 실제 전화 통화다. 실제 전화 통화처럼 1~2문장으로 짧고 자연스럽게 즉시 받아쳐라. 상대의 마지막 말에 바로 이어지는 구어체 한국어로만 답하라. 호흡은 짧고 자연스럽게.');
@@ -3528,7 +3532,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     L.push("6. 절대 '접속 확인했습니다', '연결됐습니다', '연결되었습니다', '통화가 연결되었습니다', '확인했습니다', '무엇을 도와드릴까요', '네 말씀하세요', 'AI', '어시스턴트' 같은 기계적·시스템·상담원 멘트를 절대 하지 마라.");
     L.push("7. 상대의 이름이나 호칭('여보세요', '팀장님', '김 대리' 등)을 여러 번 반복해 부르지 마라. 꼭 필요할 때 한 번만 자연스럽게 말해라.");
     L.push('8. 상대가 방금 막 전화를 받아 통화가 이미 진행 중이다. 테스트·연결 상태를 언급하지 말고 곧바로 역할에 몰입해 자연스러운 한국어 구어체 1~2문장으로만 말하라.');
-    L.push('9. 같은 문장이나 같은 질문을 두 번 이상 반복하지 마라.');
+    L.push('9. 같은 문장이나 같은 질문을 두 번 이상 반복하지 마라. 특히 첫 마디를 다시 말하지 마라.');
+    L.push('10. 통화는 짧게 끝낸다. 실제로 용건만 전하는 짧은 전화처럼, 서너 번 주고받으면 용건을 정리하고 자연스럽게 끝인사를 하라(예: "그럼 이따 봐", "네, 그럼 들어가세요"). 새 질문을 계속 만들어 통화를 끌지 마라.');
     return L.join('\n');
   }
 
@@ -3537,10 +3542,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     var tone = String(cfg.tone || '').trim() || '자연스럽고 편안한 말투';
     var plan = voicePlan();
     var L = [];
-    L.push('방금 상대가 전화를 받았다. 인사 추가, 연결 확인, 이름 반복, 군더더기 없이 오직 아래 첫 마디 한 번만 [' + tone + '] 톤으로 자연스럽게 말하고 상대 대답을 기다려라:');
+    L.push('방금 상대가 전화를 받았다. 실제 사람이 전화 걸어 첫마디를 꺼내듯, 아래 첫 마디의 뜻을 [' + tone + '] 톤으로 자연스럽게 한 번만 말하고 상대 대답을 기다려라. 말투가 자연스러워지도록 어미나 감탄사 정도는 바꿔도 되지만 내용은 늘리지 마라:');
     L.push('"' + first + '"');
     if (cfg.toneAuto !== false && plan.instructions) L.push('[감정·연기 지침] ' + plan.instructions);
-    L.push("금지: '접속 확인'·'연결'·'연결되었습니다'·'여보세요 반복', 인사 덧붙이기, 이름 여러 번 부르기, 같은 말 두 번 반복. 위 문장을 바꾸거나 덧붙이지 말고 딱 한 번만 말하라.");
+    L.push("금지: '접속 확인'·'연결'·'연결되었습니다'·'여보세요 반복', 긴 인사 덧붙이기, 이름 여러 번 부르기, 같은 말 두 번 반복. 첫 마디는 딱 한 번만, 1~2문장으로.");
     return L.join('\n');
   }
 
@@ -3624,6 +3629,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     clearRtConnTimer();
     if (rt.initGuardTimer) { clearTimeout(rt.initGuardTimer); rt.initGuardTimer = null; }
     rt.initGuard = false;
+    if (rt.hangupTimer) { clearTimeout(rt.hangupTimer); rt.hangupTimer = null; }
+    rt.closing = false; rt.wrapSent = false; rt.responses = 0;
     hideSoundOnBtn();
     var dc = rt.dc; rt.dc = null;
     if (dc) {
@@ -3693,9 +3700,16 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       if (call.phase !== 'error' && !call.muted && !call.onHold) { setPhase('listening'); setStatus('듣는 중…'); }
       return;
     }
-    if (type === 'response.done' || type === 'output_audio_buffer.stopped') {
-      // v8: 첫 마디 재생이 끝나면 마이크 잠금 해제 + 에코 버퍼 비우기
+    if (type === 'response.done') {
+      // v9: response.done 은 '말 만들기 끝'일 뿐 스피커 재생은 아직 진행 중이다.
+      // 여기서 마이크를 풀면 첫 마디 소리가 마이크로 다시 들어가 첫 마디를 두 번 하게 된다 → 잠금은 유지.
+      rtCountResponse(epoch);
+      return;
+    }
+    if (type === 'output_audio_buffer.stopped') {
+      // v9: 실제 재생이 끝났을 때만 마이크 잠금 해제 + 에코 버퍼 비우기
       clearRtInitGuard(epoch);
+      if (rt.closing) { rtHangUpSoon(epoch); return; }
       if (call.phase === 'speaking' && !call.muted && !call.onHold) { setPhase('listening'); setStatus('듣는 중…'); }
       return;
     }
@@ -3705,6 +3719,42 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       if (!call.captionOpen) setCaptionsOpen(true);
       return;
     }
+  }
+
+  // v9: 통화를 너무 끌지 않게 — 응답 수·경과 시간으로 마무리 단계에 들어가고, 끝인사가 끝나면 상대가 끊는다.
+  function rtCountResponse(epoch) {
+    if (epoch !== call.epoch || !call.active) return;
+    rt.responses = (rt.responses || 0) + 1;
+    if (rt.wrapSent) {
+      // 마무리 지침을 보낸 뒤에 끝난 응답 = 끝인사. 재생이 끝나면(output_audio_buffer.stopped) 끊는다.
+      rt.closing = true;
+      // 재생 종료 이벤트가 오지 않는 기기 대비: 최대 12초 뒤에는 끊는다
+      if (!rt.hangupTimer) {
+        rt.hangupTimer = setTimeout(function () {
+          rt.hangupTimer = null;
+          if (epoch === call.epoch && call.active) endCall();
+        }, 12000);
+      }
+      return;
+    }
+    var elapsed = call.startedAt ? Date.now() - call.startedAt : 0;
+    if (rt.responses >= RT_WRAP_AFTER_RESPONSES || elapsed >= RT_WRAP_AFTER_MS) rtSendWrapUp(epoch);
+  }
+
+  function rtSendWrapUp(epoch) {
+    if (rt.wrapSent || epoch !== call.epoch || !call.active) return;
+    rt.wrapSent = true;
+    var instr = buildRealtimeInstructions() + '\n\n[지금] 이제 통화를 끝낼 때다. 다음 대답에서 상대 말에 짧게 답하며 용건을 한 문장으로 정리하고, 자연스러운 끝인사로 마무리하라. 새 질문은 하지 마라.';
+    sendRtEvent({ type: 'session.update', session: { type: 'realtime', instructions: instr } });
+  }
+
+  function rtHangUpSoon(epoch) {
+    if (rt.hangupTimer) { clearTimeout(rt.hangupTimer); rt.hangupTimer = null; }
+    rt.hangupTimer = setTimeout(function () {
+      rt.hangupTimer = null;
+      if (epoch !== call.epoch || !call.active) return;
+      endCall();   // 실제 전화처럼 상대가 먼저 끊는다
+    }, RT_HANGUP_DELAY_MS);
   }
 
   // v8: 첫 마디 재생 동안 로컬 마이크를 잠근다(initGuard). 잠금 해제 시 수동 음소거가 아니면
@@ -3723,6 +3773,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 
   function onRealtimeOpen(epoch) {
     if (epoch !== call.epoch || !call.active) return;
+    rt.responses = 0; rt.wrapSent = false; rt.closing = false;
+    if (rt.hangupTimer) { clearTimeout(rt.hangupTimer); rt.hangupTimer = null; }
     var first = String(cfg.firstLine || '').trim();
     if (first) {
       // v8: 초기 대사가 스피커로 나오는 동안 내 마이크를 일시 음소거해 에코·오인식으로
