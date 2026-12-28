@@ -289,6 +289,16 @@ textarea.inp { resize: none; display: block; overflow-y: hidden; }
   line-height: 1.15;
 }
 
+/* --- v7: 메인 화면 벨 울림 지연 · 문자 수신 지연 칩 (5개) --- */
+.delay-field { gap: .5rem; }
+.delay-chips { gap: .25rem; }
+.delay-chips .chip {
+  min-height: 2.15rem;
+  padding: 0 .5rem;
+  text-align: center;
+  font-weight: 600;
+}
+
 /* --- v5: 목소리 톤 자동 조절 스위치 --- */
 .tone-auto-row {
   display: flex;
@@ -776,6 +786,9 @@ textarea.inp { resize: none; display: block; overflow-y: hidden; }
 }
 .pill:active { transform: scale(.95); }
 .pill.on { background: rgba(255, 255, 255, .15); color: rgba(255, 255, 255, .92); }
+/* v7: 원격 오디오 재생이 막혔을 때 통화 화면에 뜨는 '소리 켜기' 버튼 */
+.pill.sound-on { background: #FFFFFF; color: #0E0E0E; }
+.pill.sound-on:active { background: #FFFFFF; transform: scale(.95); }
 
 /* v6: 실시간 연결 실패 시 '기존 방식으로 통화' 전환 버튼 */
 .rt-fallback {
@@ -1480,6 +1493,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
         <span class="lbl">목소리</span>
         <div class="chips voice-chips" id="voiceChips" role="group" aria-label="목소리"></div>
       </div>
+      <div class="field delay-field">
+        <span class="lbl">벨 울림 지연</span>
+        <div class="chips delay-chips" id="delayChips" role="group" aria-label="벨 울림 지연"></div>
+      </div>
     </section>
 
     <button type="button" class="key-badge" id="keyBadge">
@@ -1494,11 +1511,6 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
         <svg class="adv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </summary>
       <div class="adv-body">
-        <div class="adv-sec">
-          <span class="lbl">벨 울림 지연</span>
-          <div class="chips" id="delayChips" role="group" aria-label="벨 울림 지연"></div>
-        </div>
-        <div class="hr" aria-hidden="true"></div>
         <div class="adv-sec">
           <span class="lbl">말 끝 감지</span>
           <div class="chips" id="vadChips" role="group" aria-label="말 끝 감지"></div>
@@ -1596,6 +1608,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
           </div>
           <input class="inp tone-custom" id="sTone" type="text" autocomplete="off" placeholder="예: 반말·급함, 존댓말·정중함, 다정함" hidden>
         </div>
+        <div class="field delay-field">
+          <span class="lbl">문자 수신 지연</span>
+          <div class="chips delay-chips" id="smsDelayChips" role="group" aria-label="문자 수신 지연"></div>
+        </div>
       </section>
 
       <button type="button" class="key-badge" id="smsKeyBadge">
@@ -1606,15 +1622,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       <details class="adv" id="advSms">
         <summary class="adv-sum">
           <span class="adv-title">세부 설정</span>
-          <span class="adv-sub">문자 수신 지연 · OpenAI 키</span>
+          <span class="adv-sub">OpenAI 키</span>
           <svg class="adv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </summary>
         <div class="adv-body">
-          <div class="adv-sec">
-            <span class="lbl">문자 수신 지연</span>
-            <div class="chips" id="smsDelayChips" role="group" aria-label="문자 수신 지연"></div>
-          </div>
-          <div class="hr" aria-hidden="true"></div>
           <div class="adv-sec">
             <div class="sms-key-note" id="smsKeyNote">문자 답장도 전화와 같은 OpenAI 키(localStorage)를 써요</div>
           </div>
@@ -1733,6 +1744,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     <div class="ic-tools">
       <button type="button" class="pill" id="btnCaption" aria-expanded="false" aria-controls="captions">자막 보기</button>
       <button type="button" class="pill" id="btnKeyboard" aria-expanded="false" aria-controls="kbdBar">키보드</button>
+      <button type="button" class="pill sound-on" id="btnSoundOn" hidden>소리 켜기</button>
     </div>
 
     <button type="button" class="rt-fallback" id="btnLegacyFallback" hidden>기존 방식으로 통화</button>
@@ -1889,6 +1901,9 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 </div>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- v7: 실제 MP3 벨소리 (mini-apps/fake-call-sms/audio/ringtone.mp3 그대로 복사 · 2.9초 루프) -->
+<audio id="ringAudio" src="ringtone.mp3" loop playsinline preload="auto"></audio>
 
 <script>
 (function () {
@@ -2361,7 +2376,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (sBadge) sBadge.hidden = !!key;
     var sub = $('#advPhoneSub');
     if (sub) {
-      sub.textContent = key ? ('API 키 저장됨 · ' + maskKey(key)) : '지연 · 엔진 · 모델 · API 키';
+      sub.textContent = key ? ('API 키 저장됨 · ' + maskKey(key)) : '엔진 · 모델 · API 키';
       sub.classList.toggle('ok', !!key);
     }
   }
@@ -2428,7 +2443,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   /* ============================================================
      ringtone (Web Audio 합성) + vibration
   ============================================================ */
-  var ring = { ctx: null, master: null, loop: null, vibTimer: null, muted: false };
+  var ring = { ctx: null, master: null, loop: null, vibTimer: null, muted: false, audioMode: '', seq: 0 };
 
   var RING_NOTES = [
     [659.25, 0.00, 0.16], [783.99, 0.17, 0.16], [987.77, 0.34, 0.24],
@@ -2494,8 +2509,66 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       if (hard !== false) { try { if (navigator.vibrate) navigator.vibrate(0); } catch (e) {} }
     }
   }
+  /* --- v7: 벨소리 = 실제 MP3 <audio id="ringAudio" loop> 1순위, 실패 시에만 Web Audio 합성 폴백 --- */
+  function getRingAudio() { return document.getElementById('ringAudio'); }
+  function stopRingAudio() {
+    var el = getRingAudio();
+    if (!el) return;
+    try { el.onerror = null; } catch (e) {}
+    try { el.pause(); el.currentTime = 0; } catch (e) {}
+  }
+  // '전화 걸려오게 하기' 사용자 제스처 시점에 무음으로 한 번 재생해 자동재생 잠금을 풀어 둔다.
+  function primeRingAudio() {
+    var el = getRingAudio();
+    if (!el || ring.audioMode === 'ring') return;
+    var seq = ring.seq;
+    try {
+      el.muted = true;
+      var p = el.play();
+      var settle = function () {
+        if (ring.seq === seq && ring.audioMode !== 'ring') {
+          try { el.pause(); } catch (e) {}
+          try { el.currentTime = 0; } catch (e) {}
+        }
+        try { el.muted = (ring.audioMode === 'ring') ? !!ring.muted : false; } catch (e) {}
+      };
+      if (p && p.then) p.then(settle, function () { try { el.muted = false; } catch (e) {} });
+      else settle();
+    } catch (e) { try { el.muted = false; } catch (e2) {} }
+  }
   function startRingtone() {
     stopRingtone();
+    ring.seq++;
+    var seq = ring.seq;
+    var el = getRingAudio();
+    if (el) {
+      ring.audioMode = 'ring';
+      try {
+        el.muted = !!ring.muted;
+        el.volume = 1;
+        try { el.currentTime = 0; } catch (e) {}
+        el.onerror = function () {
+          if (ring.seq !== seq || ring.audioMode !== 'ring') return;
+          ring.audioMode = '';
+          stopRingAudio();
+          startSynthRingtone();          // MP3 디코딩 실패 시에만 합성음 폴백
+        };
+        var p = el.play();
+        if (p && p.then) {
+          p.then(function () {}, function () {
+            if (ring.seq !== seq || ring.audioMode !== 'ring') return;
+            ring.audioMode = '';
+            stopRingAudio();
+            startSynthRingtone();        // MP3 재생 거부 시에만 합성음 폴백
+          });
+        }
+        return;
+      } catch (e) { ring.audioMode = ''; }
+    }
+    startSynthRingtone();
+  }
+  // 폴백: 예전 Web Audio 오실레이터 합성 벨소리
+  function startSynthRingtone() {
     var ctx = ensureRingCtx();
     if (!ctx) return;
     try {
@@ -2512,6 +2585,9 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     } catch (e) {}
   }
   function stopRingtone() {
+    ring.seq++;
+    ring.audioMode = '';
+    stopRingAudio();
     if (ring.loop) { clearInterval(ring.loop); ring.loop = null; }
     var m = ring.master;
     ring.master = null;
@@ -2536,10 +2612,18 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   function toggleRingMute() {
     ring.muted = !ring.muted;
     updateMuteRingBtn();
+    var el = getRingAudio();
     if (ring.muted) {
+      if (el) { try { el.muted = true; } catch (e) {} }
       if (ring.master && ring.ctx) { try { ring.master.gain.setTargetAtTime(0, ring.ctx.currentTime, 0.02); } catch (e) {} }
       stopVibLoop(true);
     } else if (state.screen === 'incoming') {
+      if (el && ring.audioMode === 'ring') {
+        try {
+          el.muted = false; el.volume = 1;
+          if (el.paused) { var p = el.play(); if (p && p.catch) p.catch(function () {}); }
+        } catch (e) {}
+      }
       if (ring.master && ring.ctx) { try { ring.master.gain.setTargetAtTime(0.55, ring.ctx.currentTime, 0.02); } catch (e) {} }
       startVibLoop();
     }
@@ -2602,6 +2686,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     $('#incomingView').classList.remove('drag-left', 'drag-right');
     fillIncoming();
     showScreen('incoming');
+    var ra = getRingAudio();
+    if (ra) { try { ra.muted = false; ra.volume = 1; } catch (e) {} }
     startRingtone();
     startVibLoop();
     requestWakeLock();
@@ -2610,11 +2696,21 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   function acceptCall() {
     if (state.screen !== 'incoming' || state.incomingHandled) return;
     state.incomingHandled = true;
+    // v7: 먼저 벨소리(MP3·합성·진동)를 완전히 멈추고 ringAudio 를 정지·해제한다
     stopRing();
+    stopRingAudio();
     closeRingCtx();          // 벨소리용 AudioContext 정리
     ring.muted = false;
     updateMuteRingBtn();
-    beginCall();
+    // v7: 원격 오디오는 항상 소리 켜진 상태로 시작 (이전 통화의 음소거·볼륨이 남지 않게)
+    var ra = ensureRtAudio();
+    if (ra) {
+      try { ra.pause(); } catch (e) {}
+      try { ra.muted = false; ra.volume = 1; } catch (e) {}
+    }
+    hideSoundOnBtn();
+    clearSoundPromptCaption();
+    beginCall();             // 마이크(getUserMedia)는 이 클릭 시점(beginCall → startRealtimeCall)에만 연다
   }
   function declineCall(kind) {
     if (state.screen !== 'incoming' || state.incomingHandled) return;
@@ -2773,6 +2869,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     setPhase('connecting');
     var fb = $('#btnLegacyFallback');
     if (fb) fb.hidden = true;
+    hideSoundOnBtn();
     rt.capId = null; rt.capText = ''; rt.capIndex = -1;
   }
 
@@ -3310,6 +3407,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
      - GA 규격이므로 베타 헤더 없이 호출한다.
   ============================================================ */
   var RT_AUDIO_CONSTRAINTS = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
+  var RT_CONN_SLOW_MS = 2500;    // v7: 연결이 이만큼 지연되면 자막에 '오디오 연결 대기 중…' 진단
   var rt = {
     pc: null,
     dc: null,
@@ -3317,6 +3415,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     stream: null,
     prewarmPromise: null,
     prewarmError: null,
+    connTimer: null,
     capId: null,
     capText: '',
     capIndex: -1
@@ -3331,8 +3430,54 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     try { s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); } catch (e) {}
   }
 
-  // '전화 걸려오게 하기' 제스처 시점에 미리 마이크 권한과 원격 오디오 요소를 준비해
-  // 모바일 Safari / 삼성 인터넷의 autoplay 차단을 예방한다.
+  /* --- v7: 상대 목소리 진단·재생 도우미 --- */
+  function showSoundOnBtn() { var b = $('#btnSoundOn'); if (b) b.hidden = false; }
+  function hideSoundOnBtn() { var b = $('#btnSoundOn'); if (b) b.hidden = true; }
+  function clearSoundPromptCaption() {
+    if (!call.captions || !call.captions.length) return;
+    var before = call.captions.length;
+    call.captions = call.captions.filter(function (c) {
+      return !(c.who === 'err' && c.text.indexOf('소리 재생을 허용') >= 0);
+    });
+    if (call.captions.length !== before) renderCaptions();
+  }
+  function addDiagOnce(text) {
+    for (var i = 0; i < call.captions.length; i++) {
+      if (call.captions[i].who === 'err' && call.captions[i].text === text) return;
+    }
+    addCaption('err', text);
+    if (!call.captionOpen) setCaptionsOpen(true);   // 진단 문구는 자막 영역을 열고 명확히 보여 준다
+  }
+  function clearRtConnTimer() {
+    if (rt.connTimer) { clearTimeout(rt.connTimer); rt.connTimer = null; }
+  }
+  // <audio id="rtRemoteAudio"> 재생 — 성공하면 '소리 켜기' 버튼을 숨기고,
+  // 브라우저가 재생을 거부하면 조용히 삼키지 않고 '소리 켜기' 버튼과 안내 문구를 보여 준다.
+  function playRemoteAudio(epoch, fromTrack) {
+    var a = ensureRtAudio();
+    if (!a) return;
+    try { a.muted = false; } catch (e) {}
+    if (fromTrack) { try { a.volume = 1; } catch (e) {} }
+    var p = null;
+    try { p = a.play(); } catch (e) { p = null; }
+    if (p && p.then) {
+      p.then(function () {
+        if (epoch !== call.epoch || !call.active) return;
+        hideSoundOnBtn();
+        clearSoundPromptCaption();
+      }, function () {
+        if (epoch !== call.epoch || !call.active) return;
+        showSoundOnBtn();
+        addDiagOnce('소리 재생을 허용하려면 화면을 탭하세요.');
+      });
+    } else {
+      hideSoundOnBtn();
+    }
+  }
+
+  // v7: '전화 걸려오게 하기' 제스처 시점에는 원격 오디오 요소만 미리 열어 둔다.
+  // 마이크(getUserMedia)는 여기서 열지 않는다 — 수신 전에 마이크를 열면 안드로이드 삼성 인터넷/크롬이
+  // 오디오 세션을 통화 모드로 바꾸거나 벨소리를 죽일 수 있어, acceptCall() 시점에만 연다.
   function prewarmRealtime() {
     if (cfg.engine === 'legacy') return;
     var a = ensureRtAudio();
@@ -3340,30 +3485,21 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       try {
         a.muted = true;
         var p = a.play();
-        if (p && p.then) p.then(function () { try { a.pause(); } catch (e) {} }, function () {});
-      } catch (e) {}
-    }
-    if (!rt.prewarmPromise && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-      rt.prewarmError = null;
-      try {
-        rt.prewarmPromise = navigator.mediaDevices.getUserMedia(RT_AUDIO_CONSTRAINTS).then(function (stream) {
-          return stream;
-        }, function (err) {
-          rt.prewarmError = err || new Error('mic');
-          return null;
-        });
-      } catch (err) {
-        rt.prewarmError = err || new Error('mic');
-        rt.prewarmPromise = null;
-      }
+        var settle = function () { try { a.pause(); } catch (e) {} try { a.muted = false; } catch (e) {} };
+        if (p && p.then) p.then(settle, function () { try { a.muted = false; } catch (e) {} });
+        else settle();
+      } catch (e) { try { a.muted = false; } catch (e2) {} }
     }
   }
-  // 받지 않거나 취소한 전화의 미리 받아 둔 스트림을 정리한다.
+  // 미리 재생해 둔 원격 오디오(무음 프라임)를 수신 전에 취소·정리한다. (마이크 스트림은 아직 없다)
   function stopPrewarm() {
-    var p = rt.prewarmPromise;
     rt.prewarmPromise = null;
     rt.prewarmError = null;
-    if (p && p.then) p.then(function (stream) { if (stream) stopStream(stream); }, function () {});
+    var a = rt.audioEl || ensureRtAudio();
+    if (a && state.screen !== 'call') {
+      try { a.pause(); } catch (e) {}
+      try { a.muted = false; } catch (e) {}
+    }
   }
 
   function buildRealtimeInstructions() {
@@ -3479,6 +3615,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   }
 
   function teardownRealtime() {
+    clearRtConnTimer();
+    hideSoundOnBtn();
     var dc = rt.dc; rt.dc = null;
     if (dc) {
       try { dc.onopen = null; dc.onmessage = null; dc.onerror = null; dc.onclose = null; } catch (e) {}
@@ -3550,7 +3688,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     }
     if (type === 'error') {
       var m = (ev.error && ev.error.message) || '실시간 오류';
-      addCaption('err', '실시간 오류: ' + String(m).slice(0, 140));
+      addCaption('err', 'OpenAI 오류: ' + String(m).slice(0, 140));
+      if (!call.captionOpen) setCaptionsOpen(true);
       return;
     }
   }
@@ -3576,22 +3715,16 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     setPhase('connecting');
     setStatus('연결 중…');
 
-    // 1) 마이크 — '전화 걸려오게 하기'에서 미리 받아 둔 스트림을 재사용
-    var pending = rt.prewarmPromise;
-    rt.prewarmPromise = null;
+    // 1) 마이크 — v7: '전화 받기'(acceptCall) 클릭 시점에만 연다 (수신 전에는 getUserMedia 호출 없음)
     var stream = null;
-    if (pending) { try { stream = await pending; } catch (e) { stream = null; } }
-    if (epoch !== call.epoch || !call.active) { if (stream) stopStream(stream); return; }
-    if (!stream) {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { rtFail(epoch, { code: 'mic' }, 'mic'); return; }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia(RT_AUDIO_CONSTRAINTS);
-      } catch (err) {
-        rtFail(epoch, err || new Error('mic'), 'mic');
-        return;
-      }
-      if (epoch !== call.epoch || !call.active) { stopStream(stream); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { rtFail(epoch, { code: 'mic' }, 'mic'); return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia(RT_AUDIO_CONSTRAINTS);
+    } catch (err) {
+      rtFail(epoch, err || new Error('mic'), 'mic');
+      return;
     }
+    if (epoch !== call.epoch || !call.active) { stopStream(stream); return; }
     call.micStream = stream;
     rt.stream = stream;
     try { stream.getTracks().forEach(function (t) { t.enabled = !call.muted; }); } catch (e) {}
@@ -3630,15 +3763,37 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       var st = (ev && ev.streams && ev.streams[0]) || null;
       if (!st && ev && ev.track && window.MediaStream) { try { st = new MediaStream([ev.track]); } catch (e) { st = null; } }
       if (st && audio) {
-        audio.muted = false;
+        // v7: 상대 목소리 — srcObject 연결 + muted=false · volume=1 명시 + play() 명시 호출
         audio.srcObject = st;
-        audio.volume = call.speaker ? 1 : 0.55;
-        try { var pr = audio.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+        audio.muted = false;
+        audio.volume = 1;
+        playRemoteAudio(epoch, true);
       }
     };
     pc.onconnectionstatechange = function () {
       if (epoch !== call.epoch || !call.active || rt.pc !== pc) return;
-      if (pc.connectionState === 'failed') rtFail(epoch, { code: 'ice-failed' }, 'rtc');
+      var cs = pc.connectionState;
+      if (cs === 'new' || cs === 'connecting') {
+        // v7: 연결이 2.5초 넘게 지연되면 자막 영역에 진단 문구를 보여 준다
+        clearRtConnTimer();
+        rt.connTimer = setTimeout(function () {
+          rt.connTimer = null;
+          if (epoch !== call.epoch || !call.active || rt.pc !== pc) return;
+          if (pc.connectionState === 'new' || pc.connectionState === 'connecting') {
+            addDiagOnce('오디오 연결 대기 중…');
+          }
+        }, RT_CONN_SLOW_MS);
+      } else if (cs === 'connected') {
+        clearRtConnTimer();
+      } else if (cs === 'disconnected') {
+        clearRtConnTimer();
+        addDiagOnce('오디오 연결이 잠시 끊겼어요. 다시 연결 중…');
+      } else if (cs === 'failed') {
+        clearRtConnTimer();
+        rtFail(epoch, { code: 'ice-failed' }, 'rtc');
+      } else if (cs === 'closed') {
+        clearRtConnTimer();
+      }
     };
     try {
       stream.getTracks().forEach(function (t) { pc.addTrack(t, stream); });
@@ -3979,7 +4134,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     unlockRingCtx();       // 사용자 제스처에서 AudioContext 잠금 해제
     if (!getKey()) { showKeyError(); return; }
     hideKeyError();
-    prewarmRealtime();     // v6: 수신 전에 마이크 권한·오디오 요소를 미리 준비 (모바일 autoplay 차단 예방)
+    primeRingAudio();      // v7: 사용자 제스처에서 ringAudio 자동재생 잠금 해제 (무음으로 한 번 재생)
+    prewarmRealtime();     // v7: 원격 오디오 요소만 준비 (마이크 getUserMedia 는 acceptCall 에서만)
     if (cfg.delay > 0) startWait(cfg.delay);
     else ringNow();
   }
@@ -4068,6 +4224,15 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 
     $('#btnEnd').addEventListener('click', endCall);
     $('#btnLegacyFallback').addEventListener('click', switchToLegacy);
+    // v7: '소리 켜기' — 원격 오디오 재생이 막혔을 때 누르면 rtRemoteAudio.play() 를 즉시 재시도
+    $('#btnSoundOn').addEventListener('click', function () {
+      if (!call.active) return;
+      var a = ensureRtAudio();
+      if (a) { try { a.muted = false; a.volume = call.speaker ? 1 : 0.55; } catch (e) {} }
+      try { var ctx = ensureRingCtx(); if (ctx && ctx.state === 'suspended' && ctx.resume) ctx.resume(); } catch (e) {}
+      try { if (call.micCtx && call.micCtx.state === 'suspended' && call.micCtx.resume) call.micCtx.resume(); } catch (e) {}
+      playRemoteAudio(call.epoch, false);
+    });
     $('#btnCaption').addEventListener('click', function () { setCaptionsOpen(!call.captionOpen); });
     $('#btnKeyboard').addEventListener('click', function () { setKeyboardOpen(!call.keyboardOpen); });
     $('#kbdSend').addEventListener('click', sendTypedText);
