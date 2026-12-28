@@ -16,259 +16,414 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <style>
 /* ============================================================
-   tokens (셋업 화면: 라이트/다크 자동. 통화 화면: 항상 다크)
+   v4 tokens — 설정 화면: 미니멀 다크 단일 테마
+   (수신·통화·문자 대화방 오버레이는 각자 고정 색을 그대로 사용)
 ============================================================ */
 :root {
-  color-scheme: light dark;
-  --bg: #F4F6F8;
-  --bg0: rgba(244, 246, 248, 0);
-  --card: #FFFFFF;
-  --fill: #EEF1F5;
-  --line: rgba(15, 17, 21, .07);
-  --text: #0E1116;
-  --quiet: #667080;
-  --faint: #9AA3B2;
-  --accent: #08804F;
-  --on-accent: #FFFFFF;
-  --accent-soft: rgba(10, 155, 92, .11);
-  --accent-text: #066A3F;
-  --red-text: #D92D2D;
-  --chip-bg: #FFFFFF;
-  --chip-sel-bg: var(--accent);
-  --chip-sel-fg: #FFFFFF;
-  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 10px 26px rgba(16, 24, 40, .05);
-  --cta-shadow: 0 10px 24px rgba(8, 128, 79, .26);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0B0C0F;
-    --bg0: rgba(11, 12, 15, 0);
-    --card: #15171C;
-    --fill: #1E2128;
-    --line: rgba(255, 255, 255, .07);
-    --text: #F3F5F8;
-    --quiet: #98A2B0;
-    --faint: #6D7684;
-    --accent: #34D399;
-    --on-accent: #052A1B;
-    --accent-soft: rgba(52, 211, 153, .13);
-    --accent-text: #5EE2AE;
-    --red-text: #FF7A70;
-    --chip-bg: #1A1D24;
-    --chip-sel-bg: #34D399;
-    --chip-sel-fg: #052A1B;
-    --shadow: none;
-    --cta-shadow: 0 10px 26px rgba(0, 0, 0, .45);
-  }
+  color-scheme: dark;
+  --bg: #0B0B0F;
+  --bg0: rgba(11, 11, 15, 0);
+  --card: #141418;
+  --fill: #1C1C22;
+  --line: rgba(255, 255, 255, .07);
+  --line-2: rgba(255, 255, 255, .055);
+  --text: #F5F5F7;
+  --quiet: #8E8E93;
+  --faint: #5C5C66;
+  --accent: #FFFFFF;
+  --on-accent: #0B0B0F;
+  --accent-soft: rgba(255, 255, 255, .09);
+  --accent-text: #FFFFFF;
+  --mint: #5EE2A8;
+  --red-text: #FF6B6B;
+  --chip-sel-bg: #FFFFFF;
+  --chip-sel-fg: #0B0B0F;
+  --shadow: none;
+  --cta-shadow: 0 10px 28px rgba(0, 0, 0, .45);
 }
 
 /* ============================================================
    base
 ============================================================ */
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
-html, body { margin: 0; padding: 0; }
-html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; overflow-x: clip; }
+html {
+  background: var(--bg);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  color-scheme: dark;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
 body {
   background: var(--bg);
   color: var(--text);
   font-family: Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.4;
+  font-size: .9375rem;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   min-height: 100dvh;
-  overflow-x: hidden;
   word-break: keep-all;
   overflow-wrap: break-word;
   font-variant-numeric: tabular-nums;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 html.screen-locked, body.screen-locked { overflow: hidden; height: 100%; }
 html.screen-locked { color-scheme: dark; color-scheme: only dark; background: #0E0E0E; }
 body.screen-locked { background: #0E0E0E; }
-button, input, textarea { font-family: inherit; }
+button, input, textarea, select { font-family: inherit; }
 button { cursor: pointer; }
 svg { display: block; }
 
+/* 스크롤바 숨김 — 얇은 회색 선이 본문 위를 관통하지 않게 */
+html::-webkit-scrollbar, body::-webkit-scrollbar,
+.setup::-webkit-scrollbar, .setup *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
 /* ============================================================
-   setup screen
+   setup screen (v4 minimal)
 ============================================================ */
 .setup {
   max-width: 460px;
   margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + 14px) 18px 0;
+  padding: calc(env(safe-area-inset-top) + .95rem) 1.125rem 0;
   min-width: 0;
+  width: 100%;
+  color-scheme: dark;
+  color-scheme: only dark;
+  forced-color-adjust: none;
+  -webkit-forced-color-adjust: none;
 }
+.setup, .setup * { min-width: 0; }
+
 .top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 2px 12px;
+  padding: .3rem .15rem .95rem;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-size: 21px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  gap: .55rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  color: var(--text);
 }
 .brand-ico {
-  width: 30px; height: 30px;
-  border-radius: 10px;
-  background: #0E0E0E;
+  width: 1.75rem; height: 1.75rem;
+  border-radius: .65rem;
+  background: #17171C;
+  border: 1px solid var(--line);
   display: inline-flex; align-items: center; justify-content: center;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07), 0 4px 12px rgba(0, 0, 0, .18);
 }
-.brand-ico svg { width: 18px; height: 18px; }
+.brand-ico svg { width: 1rem; height: 1rem; }
 
 .setup-main { min-width: 0; }
 
-.chip-scroll {
+/* --- 프리셋: 슬림 미니 탭 (가로 스크롤 없음) --- */
+.preset-row {
   display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 2px 0 2px;
-  margin: 0 0 10px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.chip-scroll::-webkit-scrollbar { display: none; }
-.chip {
-  flex: none;
-  min-height: 38px;
-  padding: 0 13px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--chip-bg);
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  box-shadow: inset 0 0 0 1px var(--line);
-  transition: background .14s ease-out, color .14s ease-out, transform .12s ease-out, box-shadow .14s;
-}
-.chip:active { transform: scale(.96); }
-.chip.sel { background: var(--chip-sel-bg); color: var(--chip-sel-fg); box-shadow: none; }
-
-.card {
-  background: var(--card);
-  border-radius: 20px;
-  padding: 14px 14px 15px;
-  margin-bottom: 10px;
-  box-shadow: var(--shadow);
+  flex-wrap: wrap;
+  gap: .3rem;
+  margin: 0 0 .8rem;
   min-width: 0;
 }
-.card.stack { display: flex; flex-direction: column; gap: 12px; }
-.row2 { display: grid; grid-template-columns: .9fr 1.1fr; gap: 10px; }
-
-.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.lbl {
-  display: flex; align-items: center; gap: 5px;
-  padding-left: 3px;
-  font-size: 11.5px; font-weight: 700;
+.preset-row .chip {
+  flex: 1 1 auto;
+  min-height: 2.15rem;
+  padding: 0 .55em;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
   color: var(--quiet);
-  letter-spacing: -0.01em;
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+  word-break: normal;
+  text-align: center;
+  transition: background .15s ease-out, color .15s ease-out, border-color .15s ease-out, transform .1s ease-out;
 }
-.lbl .tag {
-  font-style: normal; font-size: 10px; font-weight: 800;
-  color: var(--accent-text); background: var(--accent-soft);
-  padding: 1px 6px; border-radius: 6px;
+.preset-row .chip:active { transform: scale(.96); }
+.preset-row .chip.sel {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+/* --- 카드 --- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  padding: 1rem 1.05rem;
+  margin-bottom: .7rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.card.stack { display: flex; flex-direction: column; gap: 1rem; }
+.group-card { padding: .12rem 1.05rem; }
+.hr { height: 1px; background: var(--line-2); border: 0; margin: 0; }
+
+.row-field {
+  display: grid;
+  grid-template-columns: minmax(4.2rem, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: .75rem;
+  padding: .78rem 0;
+  min-width: 0;
+}
+.row-field .lbl { font-size: .84rem; }
+.row-field .inp {
+  background: transparent;
+  min-height: 2rem;
+  padding: .1rem 0;
+  font-size: .95rem;
+  font-weight: 500;
+  border-radius: .35rem;
+}
+.row-field .inp:focus { background: transparent; box-shadow: none; }
+.row-field:focus-within .lbl { color: var(--text); }
+
+.field { display: flex; flex-direction: column; gap: .45rem; min-width: 0; }
+.lbl {
+  display: block;
+  font-size: .78rem;
+  font-weight: 500;
+  color: var(--quiet);
+  letter-spacing: -.005em;
+  line-height: 1.3;
 }
 .inp {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   border: 0;
-  border-radius: 13px;
+  border-radius: .8rem;
   background: var(--fill);
   color: var(--text);
-  font-size: 15px;
-  line-height: 1.42;
-  padding: 10px 12px;
+  font-size: .92rem;
+  line-height: 1.5;
+  padding: .7rem .85rem;
   outline: none;
   -webkit-appearance: none;
   appearance: none;
   transition: box-shadow .15s ease-out, background .15s;
 }
-input.inp { min-height: 44px; }
-textarea.inp { resize: none; display: block; }
+input.inp { min-height: 2.75rem; }
+textarea.inp { resize: none; display: block; overflow-y: hidden; }
 .inp::placeholder { color: var(--faint); }
-.inp:focus { box-shadow: 0 0 0 2px var(--accent); background: var(--card); }
+.inp:focus { box-shadow: 0 0 0 2px rgba(255, 255, 255, .26); background: #202027; }
 
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.chips .chip {
-  min-height: 34px;
-  padding: 0 12px;
-  font-size: 12.5px;
+/* --- 말투 드롭다운 --- */
+.sel-wrap { position: relative; min-width: 0; }
+.pick {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: .8rem;
   background: var(--fill);
-  box-shadow: none;
+  color: var(--text);
+  font-size: .92rem;
+  font-weight: 500;
+  line-height: 1.4;
+  padding: .55rem 2.4rem .55rem .85rem;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  color-scheme: dark;
+  transition: box-shadow .15s ease-out, background .15s;
 }
-.chips .chip.sel { background: var(--chip-sel-bg); color: var(--chip-sel-fg); }
+.pick:focus { box-shadow: 0 0 0 2px rgba(255, 255, 255, .26); background: #202027; }
+.sel-wrap .chev {
+  position: absolute;
+  right: .85rem; top: 50%;
+  transform: translateY(-50%);
+  width: .95rem; height: .95rem;
+  color: var(--quiet);
+  pointer-events: none;
+}
+.tone-custom { margin-top: .1rem; }
 
-/* --- API key card --- */
-.key-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 3px; }
-.key-state { font-size: 11.5px; font-weight: 700; color: var(--quiet); }
-.key-state.on { color: var(--accent-text); }
-.key-row { display: flex; gap: 6px; }
-.key-row .inp { flex: 1; min-width: 0; letter-spacing: .01em; }
+/* --- 소형 칩 (목소리 · 지연) --- */
+.chips { display: flex; flex-wrap: wrap; gap: .3rem; min-width: 0; }
+.chips .chip {
+  min-height: 2rem;
+  padding: 0 .62rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--quiet);
+  font-size: .78rem;
+  font-weight: 500;
+  letter-spacing: -.005em;
+  white-space: nowrap;
+  word-break: normal;
+  transition: background .15s ease-out, color .15s ease-out, border-color .15s ease-out, transform .1s ease-out;
+}
+.chips .chip:active { transform: scale(.96); }
+.chips .chip.sel {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+/* --- API 키 없음 안내 배지 --- */
+.key-badge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 0 .7rem;
+  padding: .78rem .95rem;
+  border: 1px solid rgba(94, 226, 168, .26);
+  border-radius: 1rem;
+  background: rgba(94, 226, 168, .06);
+  color: var(--text);
+  font-size: .8rem;
+  font-weight: 500;
+  text-align: left;
+  transition: transform .12s ease-out, background .15s;
+}
+.key-badge:active { transform: scale(.99); background: rgba(94, 226, 168, .1); }
+.key-badge .kb-main { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.key-badge .dot { flex: none; width: .42rem; height: .42rem; border-radius: 50%; background: var(--mint); }
+.key-badge .kb-go { flex: none; color: var(--mint); font-weight: 600; white-space: nowrap; }
+
+/* --- 접이식 세부 설정 --- */
+.adv { margin: 0 0 .7rem; min-width: 0; }
+.adv-sum {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 3rem;
+  padding: .65rem 1.05rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.adv-sum::-webkit-details-marker { display: none; }
+.adv-sum::marker { content: ''; }
+.adv-title { flex: none; font-size: .86rem; font-weight: 600; color: var(--text); letter-spacing: -.01em; white-space: nowrap; }
+.adv-sub {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: .72rem;
+  color: var(--quiet);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-sub.ok { color: var(--mint); }
+.adv-chev { flex: none; width: 1rem; height: 1rem; color: var(--quiet); transition: transform .2s ease; }
+.adv[open] .adv-chev { transform: rotate(180deg); }
+.adv[open] .adv-sum { border-radius: 1.25rem 1.25rem 0 0; border-bottom-color: transparent; }
+.adv-body {
+  border: 1px solid var(--line);
+  border-top: 1px solid var(--line-2);
+  border-radius: 0 0 1.25rem 1.25rem;
+  background: var(--card);
+  padding: .1rem 1.05rem;
+}
+.adv-sec {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  padding: .85rem 0 .95rem;
+  min-width: 0;
+}
+.adv-sec.field { gap: .45rem; }
+
+/* --- API 키 --- */
+.key-block { display: flex; flex-direction: column; gap: .55rem; }
+.key-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; }
+.key-state { flex: none; font-size: .72rem; font-weight: 600; color: var(--quiet); white-space: nowrap; }
+.key-state.on { color: var(--mint); }
+.key-row { display: flex; gap: .45rem; min-width: 0; }
+.key-row .inp { flex: 1; min-width: 0; letter-spacing: .01em; font-size: .84rem; }
 .icon-btn {
   flex: none;
-  width: 44px; height: 44px;
-  border: 0; border-radius: 13px;
-  background: var(--fill);
+  width: 2.75rem; height: 2.75rem;
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  background: transparent;
   color: var(--quiet);
   display: inline-flex; align-items: center; justify-content: center;
   transition: background .14s, color .14s, transform .12s;
 }
 .icon-btn:active { transform: scale(.95); }
-.icon-btn svg { width: 20px; height: 20px; }
+.icon-btn svg { width: 1.15rem; height: 1.15rem; }
 .icon-btn .slash { display: none; }
-.icon-btn.on { background: var(--accent-soft); color: var(--accent-text); }
+.icon-btn.on { background: rgba(94, 226, 168, .12); border-color: transparent; color: var(--mint); }
 .icon-btn.on .slash { display: block; }
-.key-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 3px; min-height: 28px; }
-.key-note { font-size: 11.5px; color: var(--quiet); }
+.key-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.5rem; min-width: 0; }
+.key-note { font-size: .7rem; color: var(--faint); line-height: 1.4; }
 .key-del {
+  flex: none;
   border: 0; background: transparent;
   color: var(--red-text);
-  font-size: 12px; font-weight: 800;
-  padding: 4px 2px; min-height: 30px;
+  font-size: .75rem; font-weight: 600;
+  padding: .25rem .1rem; min-height: 1.75rem;
 }
-.key-err { font-size: 12px; font-weight: 700; color: var(--red-text); padding: 0 3px; }
+.key-err { font-size: .76rem; font-weight: 600; color: var(--red-text); line-height: 1.4; }
 
 .footnote {
   text-align: center;
-  font-size: 11px;
+  font-size: .68rem;
   color: var(--faint);
-  margin: 6px 0 4px;
+  margin: .35rem 0 .5rem;
 }
 
-/* --- sticky CTA --- */
+/* --- 하단 고정 CTA --- */
 .cta-wrap {
   position: sticky;
   bottom: 0;
   z-index: 20;
-  margin: 0 -18px;
-  padding: 14px 18px calc(env(safe-area-inset-bottom) + 14px);
-  background: linear-gradient(to top, var(--bg) 64%, var(--bg0));
+  margin: 0 -1.125rem;
+  padding: .8rem 1.125rem calc(env(safe-area-inset-bottom) + .85rem);
+  background: linear-gradient(to top, var(--bg) 62%, var(--bg0));
 }
 .cta {
   width: 100%;
-  min-height: 54px;
+  max-width: 100%;
+  min-height: 3.5rem;
   border: 0;
-  border-radius: 18px;
+  border-radius: 1.15rem;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 16.5px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -.015em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: .5rem;
   box-shadow: var(--cta-shadow);
-  transition: transform .12s ease-out, filter .15s;
+  transition: transform .12s ease-out, opacity .15s;
 }
-.cta:active { transform: scale(.98); filter: brightness(.95); }
-.cta svg { width: 20px; height: 20px; }
+.cta:active { transform: scale(.98); opacity: .9; }
+.cta svg { width: 1.15rem; height: 1.15rem; }
+
+/* 아주 좁은 화면: 좌우 여백을 줄여 어떤 경우에도 가로로 넘치지 않게 */
+@media (max-width: 340px) {
+  .setup { padding-left: .85rem; padding-right: .85rem; }
+  .cta-wrap { margin-left: -.85rem; margin-right: -.85rem; padding-left: .85rem; padding-right: .85rem; }
+}
 
 /* ============================================================
    dark overlays (wait / incoming / call)
@@ -666,41 +821,45 @@ textarea.inp { resize: none; display: block; }
 .end-lbl { font-size: 11.5px; font-weight: 700; color: rgba(255, 255, 255, .72); letter-spacing: -0.01em; }
 
 /* ============================================================
-   mode tabs (전화 / 문자)
+   mode tabs (전화 / 문자) — 슬림 세그먼트
 ============================================================ */
 .mode-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  padding: 3px;
-  margin: 0 0 12px;
-  border-radius: 999px;
-  background: var(--fill);
+  gap: .25rem;
+  padding: .25rem;
+  margin: 0 0 .95rem;
+  border-radius: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  min-width: 0;
 }
 .mode-tab {
-  min-height: 40px;
+  min-width: 0;
+  min-height: 2.5rem;
   border: 0;
-  border-radius: 999px;
+  border-radius: .78rem;
   background: transparent;
   color: var(--quiet);
-  font-size: 14.5px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: .9rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  transition: background .15s ease-out, color .15s ease-out, box-shadow .15s;
+  gap: .4rem;
+  white-space: nowrap;
+  transition: background .16s ease-out, color .16s ease-out;
 }
-.mode-tab svg { width: 17px; height: 17px; }
+.mode-tab svg { width: 1.02rem; height: 1.02rem; flex: none; }
 .mode-tab.act {
-  background: var(--card);
-  color: var(--text);
-  box-shadow: var(--shadow);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
 }
 .tab-pane { min-width: 0; }
-.sms-key-note { font-size: 11.5px; color: var(--quiet); padding: 0 3px; line-height: 1.4; }
-.sms-key-note.warn { color: var(--red-text); font-weight: 700; }
+.sms-key-note { font-size: .72rem; color: var(--quiet); line-height: 1.45; }
+.sms-key-note.warn { color: var(--red-text); font-weight: 500; }
 
 /* ============================================================
    chat overlay — Samsung Galaxy Messages dark (22187 원본 대조)
@@ -1201,7 +1360,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   <header class="top">
     <div class="brand">
       <span class="brand-ico" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path fill="#34D96A" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
+        <svg viewBox="0 0 24 24"><path fill="#5EE2A8" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
       </span>
       <span>페이크 콜</span>
     </div>
@@ -1220,22 +1379,23 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 
   <div class="tab-pane" id="panePhone" role="tabpanel" aria-labelledby="tabPhone">
   <main class="setup-main">
-    <div class="chip-scroll" id="presetChips" role="group" aria-label="프리셋"></div>
+    <div class="preset-row" id="presetChips" role="group" aria-label="프리셋"></div>
 
-    <section class="card row2">
-      <label class="field">
+    <section class="card group-card" aria-label="기본 정보">
+      <label class="row-field">
         <span class="lbl">이름</span>
         <input class="inp" id="fName" type="text" autocomplete="off" placeholder="박준영전무">
       </label>
-      <label class="field">
+      <div class="hr" aria-hidden="true"></div>
+      <label class="row-field">
         <span class="lbl">전화번호</span>
         <input class="inp" id="fNumber" type="tel" autocomplete="off" inputmode="tel" placeholder="010-4127-8803">
       </label>
     </section>
 
-    <section class="card stack">
+    <section class="card stack" aria-label="시나리오">
       <label class="field">
-        <span class="lbl">초기 대사 <em class="tag">첫 마디</em></span>
+        <span class="lbl">초기 대사</span>
         <textarea class="inp" id="fFirst" rows="2" placeholder="전화 받자마자 상대가 할 말"></textarea>
       </label>
       <label class="field">
@@ -1244,56 +1404,70 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       </label>
       <div class="field">
         <span class="lbl">말투 · 분위기</span>
-        <div class="chips" id="toneChips" role="group" aria-label="말투"></div>
-        <input class="inp" id="fTone" type="text" autocomplete="off" placeholder="예: 반말·급함, 존댓말·정중함, 다정함">
+        <div class="sel-wrap">
+          <select class="pick" id="toneSelect" aria-label="말투 선택"></select>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <input class="inp tone-custom" id="fTone" type="text" autocomplete="off" placeholder="예: 반말·급함, 존댓말·정중함, 다정함" hidden>
       </div>
     </section>
 
-    <section class="card stack">
-      <div class="field">
-        <span class="lbl">목소리</span>
-        <div class="chips" id="voiceChips" role="group" aria-label="목소리"></div>
-      </div>
-      <label class="field">
-        <span class="lbl">대화 모델</span>
-        <input class="inp" id="fModel" type="text" autocomplete="off" spellcheck="false" list="modelList" placeholder="gpt-4o-mini">
-        <datalist id="modelList">
-          <option value="gpt-4o-mini"></option>
-          <option value="gpt-4o"></option>
-          <option value="gpt-4.1-mini"></option>
-          <option value="gpt-4.1-nano"></option>
-        </datalist>
-      </label>
-    </section>
+    <button type="button" class="key-badge" id="keyBadge">
+      <span class="kb-main"><i class="dot" aria-hidden="true"></i><span>OpenAI API 키를 먼저 넣어 주세요</span></span>
+      <span class="kb-go">입력하기 ›</span>
+    </button>
 
-    <section class="card stack key-card" id="keyCard">
-      <div class="key-head">
-        <span class="lbl">OpenAI API 키</span>
-        <span class="key-state" id="keyState">저장 안 됨</span>
+    <details class="adv" id="advPhone">
+      <summary class="adv-sum">
+        <span class="adv-title">세부 설정</span>
+        <span class="adv-sub" id="advPhoneSub">지연 · 목소리 · 모델 · API 키</span>
+        <svg class="adv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <div class="adv-body">
+        <div class="adv-sec">
+          <span class="lbl">벨 울림 지연</span>
+          <div class="chips" id="delayChips" role="group" aria-label="벨 울림 지연"></div>
+        </div>
+        <div class="hr" aria-hidden="true"></div>
+        <div class="adv-sec">
+          <span class="lbl">목소리</span>
+          <div class="chips" id="voiceChips" role="group" aria-label="목소리"></div>
+        </div>
+        <div class="hr" aria-hidden="true"></div>
+        <label class="adv-sec field">
+          <span class="lbl">대화 모델</span>
+          <input class="inp" id="fModel" type="text" autocomplete="off" spellcheck="false" list="modelList" placeholder="gpt-4o-mini">
+          <datalist id="modelList">
+            <option value="gpt-4o-mini"></option>
+            <option value="gpt-4o"></option>
+            <option value="gpt-4.1-mini"></option>
+            <option value="gpt-4.1-nano"></option>
+          </datalist>
+        </label>
+        <div class="hr" aria-hidden="true"></div>
+        <div class="adv-sec key-block" id="keyCard">
+          <div class="key-head">
+            <span class="lbl">OpenAI API 키</span>
+            <span class="key-state" id="keyState">저장 안 됨</span>
+          </div>
+          <div class="key-row">
+            <input class="inp" id="apiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-...">
+            <button type="button" class="icon-btn" id="btnKeyEye" aria-label="키 보기" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+                <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" fill="none" stroke="currentColor" stroke-width="1.7"/>
+                <path class="slash" d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <div class="key-foot">
+            <span class="key-note">키는 내 휴대폰 브라우저에만 저장돼요</span>
+            <button type="button" class="key-del" id="btnKeyDelete" hidden>삭제</button>
+          </div>
+          <div class="key-err" id="keyErr" hidden>통화하려면 OpenAI API 키를 먼저 넣어 주세요</div>
+        </div>
       </div>
-      <div class="key-row">
-        <input class="inp" id="apiKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-...">
-        <button type="button" class="icon-btn" id="btnKeyEye" aria-label="키 보기" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-            <path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" fill="none" stroke="currentColor" stroke-width="1.7"/>
-            <path class="slash" d="M4 4l16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-      <div class="key-foot">
-        <span class="key-note">키는 내 휴대폰 브라우저에만 저장돼요</span>
-        <button type="button" class="key-del" id="btnKeyDelete" hidden>삭제</button>
-      </div>
-      <div class="key-err" id="keyErr" hidden>통화하려면 OpenAI API 키를 먼저 넣어 주세요</div>
-    </section>
-
-    <section class="card stack">
-      <div class="field">
-        <span class="lbl">벨 울림 지연</span>
-        <div class="chips" id="delayChips" role="group" aria-label="벨 울림 지연"></div>
-      </div>
-    </section>
+    </details>
 
     <p class="footnote">실제 통신망이 아닌 화면 시뮬레이션</p>
   </main>
@@ -1301,29 +1475,30 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   <div class="cta-wrap">
     <button type="button" class="cta" id="btnStart">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>
-      <span>전화 걸기(예약)</span>
+      <span>전화 걸려오게 하기</span>
     </button>
   </div>
   </div>
 
   <div class="tab-pane" id="paneSms" role="tabpanel" aria-labelledby="tabSms" hidden>
     <main class="setup-main">
-      <div class="chip-scroll" id="smsPresetChips" role="group" aria-label="문자 프리셋"></div>
+      <div class="preset-row" id="smsPresetChips" role="group" aria-label="문자 프리셋"></div>
 
-      <section class="card row2">
-        <label class="field">
+      <section class="card group-card" aria-label="보내는 사람">
+        <label class="row-field">
           <span class="lbl">보내는 사람</span>
           <input class="inp" id="sName" type="text" autocomplete="off" placeholder="박준영전무">
         </label>
-        <label class="field">
+        <div class="hr" aria-hidden="true"></div>
+        <label class="row-field">
           <span class="lbl">전화번호</span>
           <input class="inp" id="sNumber" type="tel" autocomplete="off" inputmode="tel" placeholder="010-4127-8803">
         </label>
       </section>
 
-      <section class="card stack">
+      <section class="card stack" aria-label="문자 시나리오">
         <label class="field">
-          <span class="lbl">초기 문자 <em class="tag">첫 메시지</em></span>
+          <span class="lbl">초기 문자</span>
           <textarea class="inp" id="sFirst" rows="2" placeholder="먼저 도착할 문자"></textarea>
         </label>
         <label class="field">
@@ -1332,18 +1507,36 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
         </label>
         <div class="field">
           <span class="lbl">말투 · 분위기</span>
-          <div class="chips" id="sToneChips" role="group" aria-label="문자 말투"></div>
-          <input class="inp" id="sTone" type="text" autocomplete="off" placeholder="예: 반말·급함, 존댓말·정중함, 다정함">
+          <div class="sel-wrap">
+            <select class="pick" id="sToneSelect" aria-label="문자 말투 선택"></select>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <input class="inp tone-custom" id="sTone" type="text" autocomplete="off" placeholder="예: 반말·급함, 존댓말·정중함, 다정함" hidden>
         </div>
       </section>
 
-      <section class="card stack">
-        <div class="field">
-          <span class="lbl">문자 수신 지연</span>
-          <div class="chips" id="smsDelayChips" role="group" aria-label="문자 수신 지연"></div>
+      <button type="button" class="key-badge" id="smsKeyBadge">
+        <span class="kb-main"><i class="dot" aria-hidden="true"></i><span>OpenAI API 키가 필요해요</span></span>
+        <span class="kb-go">전화 탭에서 입력 ›</span>
+      </button>
+
+      <details class="adv" id="advSms">
+        <summary class="adv-sum">
+          <span class="adv-title">세부 설정</span>
+          <span class="adv-sub">문자 수신 지연 · OpenAI 키</span>
+          <svg class="adv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5 12 15.5 18 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </summary>
+        <div class="adv-body">
+          <div class="adv-sec">
+            <span class="lbl">문자 수신 지연</span>
+            <div class="chips" id="smsDelayChips" role="group" aria-label="문자 수신 지연"></div>
+          </div>
+          <div class="hr" aria-hidden="true"></div>
+          <div class="adv-sec">
+            <div class="sms-key-note" id="smsKeyNote">문자 답장도 전화와 같은 OpenAI 키(localStorage)를 써요</div>
+          </div>
         </div>
-        <div class="sms-key-note" id="smsKeyNote">문자 답장도 전화와 같은 OpenAI 키(localStorage)를 써요</div>
-      </section>
+      </details>
 
       <p class="footnote">실제 통신망이 아닌 화면 시뮬레이션</p>
     </main>
@@ -1351,7 +1544,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     <div class="cta-wrap">
       <button type="button" class="cta" id="btnSmsStart">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.4 5.2h15.2A2.4 2.4 0 0 1 22 7.6v7.6a2.4 2.4 0 0 1-2.4 2.4H9.6L4.8 20.8c-.6.5-1.4.05-1.4-.7V7.6a2.4 2.4 0 0 1 1-2.4z"/></svg>
-        <span>문자 받기(예약)</span>
+        <span>문자 오게 하기</span>
       </button>
     </div>
   </div>
@@ -1655,7 +1848,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       topic: '긴급 회의 참석 요청. 회의가 곧 시작하니 지금 바로 들어오라고 다그치고, 도착하면 연락하라고 한다.',
       tone: '반말·급함', voice: 'onyx',
       hist: { calls: '14회', last: '3일 전', avg: '2분 이내', msgLabel: '어제 발신 메시지', msg: '회의 자료 3시 전까지 정리해서 보내줘.' } },
-    { id: 'home', chip: '집', name: '집', number: '010-3119-2746', label: '가족',
+    { id: 'home', chip: '가족', name: '집', number: '010-3119-2746', label: '가족',
       firstLine: '여보세요, 나야. 오늘 몇 시쯤 와?',
       topic: '저녁에 몇 시쯤 오는지 묻고, 같이 저녁을 먹으려고 기다린다고 말한 뒤 들어올 때 우유를 사 오라고 당부한다.',
       tone: '반말·다정함', voice: 'nova',
@@ -1671,10 +1864,11 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       tone: '존댓말·정중함', voice: 'echo',
       hist: { calls: '9회', last: '8일 전', avg: '4분 이내', msgLabel: '2일 전 발신 메시지', msg: '수정 견적서 오늘 오전 중으로 보내드리겠습니다.' } }
   ];
-  var CUSTOM = { id: 'custom', chip: '직접 입력' };
+  var CUSTOM = { id: 'custom', chip: '직접' };
   var HIST_DEFAULT = { calls: '2회', last: '18일 전', avg: '1분 이내', msgLabel: '5일 전 발신 메시지', msg: '안녕하세요, 잠깐 통화 가능하세요?' };
   var VOICES = ['onyx', 'echo', 'nova', 'shimmer', 'alloy'];
   var TONES = ['반말·급함', '존댓말·정중함', '반말·다정함', '존댓말·단호함', '편하게·유쾌함'];
+  var CUSTOM_TONE = '__custom';
   var DELAYS = [[0, '즉시'], [5, '5초 뒤'], [10, '10초 뒤'], [30, '30초 뒤'], [60, '1분 뒤']];
 
   function findPreset(id) {
@@ -1749,21 +1943,46 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     saveCfg();
   }
 
+  function buildToneSelect(sel, label) {
+    if (!sel) return;
+    sel.innerHTML = '';
+    TONES.forEach(function (t) {
+      var o = document.createElement('option');
+      o.value = t; o.textContent = t;
+      sel.appendChild(o);
+    });
+    var oc = document.createElement('option');
+    oc.value = CUSTOM_TONE; oc.textContent = '직접 입력';
+    sel.appendChild(oc);
+    if (label) sel.setAttribute('aria-label', label);
+  }
+  function buildToneSelects() {
+    buildToneSelect($('#toneSelect'), '말투 선택');
+    buildToneSelect($('#sToneSelect'), '문자 말투 선택');
+  }
+  // 말투 드롭다운과 직접 입력 칸(선택했을 때만 보임)을 현재 값에 맞춘다.
+  function syncToneUI(sel, input, tone) {
+    if (!sel || !input) return;
+    var t = String(tone || '').trim();
+    var isPreset = TONES.indexOf(t) >= 0;
+    sel.value = isPreset ? t : CUSTOM_TONE;
+    if (isPreset) {
+      input.value = t;
+      input.hidden = true;
+    } else {
+      if (input.value.trim() !== t) input.value = t;
+      input.hidden = false;
+    }
+  }
+
   function buildChips() {
     var box = $('#presetChips');
     PRESETS.concat([CUSTOM]).forEach(function (p) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.dataset.id = p.id;
+      b.type = 'button'; b.className = 'chip preset'; b.dataset.id = p.id;
       b.textContent = p.chip;
       b.addEventListener('click', function () { applyPreset(p.id); });
       box.appendChild(b);
-    });
-    var tb = $('#toneChips');
-    TONES.forEach(function (t) {
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.dataset.tone = t; b.textContent = t;
-      b.addEventListener('click', function () { cfg.tone = t; $('#fTone').value = t; saveCfg(); syncChips(); });
-      tb.appendChild(b);
     });
     var vb = $('#voiceChips');
     VOICES.forEach(function (v) {
@@ -1787,11 +2006,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       b.classList.toggle('sel', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    $$('#toneChips .chip').forEach(function (b) {
-      var on = b.dataset.tone === (cfg.tone || '').trim();
-      b.classList.toggle('sel', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+    syncToneUI($('#toneSelect'), $('#fTone'), cfg.tone);
     $$('#voiceChips .chip').forEach(function (b) {
       var on = b.dataset.voice === cfg.voice;
       b.classList.toggle('sel', on);
@@ -1830,6 +2045,17 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     $('#fTone').value = cfg.tone;
     syncChips();
     saveCfg();
+    fitAllTextareas();
+  }
+
+  // textarea 내용이 길거나 글자가 커져도 잘리지 않게 높이를 내용에 맞춘다.
+  function fitTextarea(el) {
+    if (!el || el.offsetParent === null) return;
+    el.style.height = 'auto';
+    el.style.height = Math.max(el.scrollHeight, 1) + 'px';
+  }
+  function fitAllTextareas() {
+    ['#fFirst', '#fTopic', '#sFirst', '#sTopic'].forEach(function (id) { fitTextarea($(id)); });
   }
 
   function updateKeyUI() {
@@ -1850,13 +2076,27 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
         : '문자 답장에도 OpenAI 키가 필요해요 — 전화 탭에서 키를 먼저 넣어 주세요';
       smsNote.classList.toggle('warn', !key);
     }
+    var badge = $('#keyBadge'), sBadge = $('#smsKeyBadge');
+    if (badge) badge.hidden = !!key;
+    if (sBadge) sBadge.hidden = !!key;
+    var sub = $('#advPhoneSub');
+    if (sub) {
+      sub.textContent = key ? ('API 키 저장됨 · ' + maskKey(key)) : '지연 · 목소리 · 모델 · API 키';
+      sub.classList.toggle('ok', !!key);
+    }
   }
-  function showKeyError() {
-    $('#keyErr').hidden = false;
+  // 세부 설정을 펼치고 API 키 칸으로 이동한다. 오류 문구는 showErr=true 일 때만 표시.
+  function revealKeyCard(showErr) {
+    if (showErr) $('#keyErr').hidden = false;
+    var d = $('#advPhone');
+    if (d) d.open = true;
     var card = $('#keyCard');
-    try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { try { card.scrollIntoView(); } catch (e2) {} }
-    setTimeout(function () { try { $('#apiKey').focus({ preventScroll: true }); } catch (e) {} }, 280);
+    setTimeout(function () {
+      try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { try { card.scrollIntoView(); } catch (e2) {} }
+      setTimeout(function () { try { $('#apiKey').focus({ preventScroll: true }); } catch (e) {} }, 280);
+    }, 30);
   }
+  function showKeyError() { revealKeyCard(true); }
   function hideKeyError() { $('#keyErr').hidden = true; }
 
   /* ============================================================
@@ -2967,8 +3207,32 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     $('#fNumber').addEventListener('input', function () { cfg.number = this.value; markCustom(); saveCfg(); });
     $('#fFirst').addEventListener('input', function () { cfg.firstLine = this.value; markCustom(); saveCfg(); });
     $('#fTopic').addEventListener('input', function () { cfg.topic = this.value; markCustom(); saveCfg(); });
-    $('#fTone').addEventListener('input', function () { cfg.tone = this.value; syncChips(); saveCfg(); });
+    $('#fTone').addEventListener('input', function () {
+      cfg.tone = this.value;
+      var v = this.value.trim();
+      var ts = $('#toneSelect');
+      if (ts) ts.value = TONES.indexOf(v) >= 0 ? v : CUSTOM_TONE;
+      saveCfg();
+    });
+    $('#toneSelect').addEventListener('change', function () {
+      if (this.value === CUSTOM_TONE) {
+        $('#fTone').hidden = false;
+        if (!$('#fTone').value.trim()) $('#fTone').value = cfg.tone || '';
+        try { $('#fTone').focus(); } catch (e) {}
+      } else {
+        cfg.tone = this.value;
+        $('#fTone').value = this.value;
+        $('#fTone').hidden = true;
+        saveCfg();
+        syncChips();
+      }
+    });
+    $('#keyBadge').addEventListener('click', function () { revealKeyCard(false); });
     $('#fModel').addEventListener('input', function () { cfg.model = this.value; saveCfg(); });
+    ['#fFirst', '#fTopic', '#sFirst', '#sTopic'].forEach(function (sel) {
+      $(sel).addEventListener('input', function () { fitTextarea(this); });
+    });
+    window.addEventListener('resize', fitAllTextareas);
 
     $('#apiKey').addEventListener('input', function () {
       var v = this.value.replace(/\s+/g, '');
@@ -3085,7 +3349,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       first: '지금 어디야? 회의 10분 뒤에 시작인데 빨리 들어와.',
       topic: '급한 회의 때문에 지금 나오라고 부르는 팀장님. 회의가 곧 시작하니 바로 들어오라고 다그치고, 도착하면 연락하라고 한다.',
       tone: '반말·급함' },
-    { id: 'home', chip: '집·가족', name: '엄마', number: '010-3119-2746',
+    { id: 'home', chip: '가족', name: '엄마', number: '010-3119-2746',
       first: '오늘 몇 시쯤 와? 저녁 다 됐는데.',
       topic: '빨리 집에 오라고 걱정하는 엄마. 저녁을 차려 놓고 기다리며, 오는 길에 우유를 사 오라고 부탁한다.',
       tone: '반말·다정함' },
@@ -3170,19 +3434,12 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   }
   function buildSmsChips() {
     var box = $('#smsPresetChips');
-    SMS_PRESETS.concat([{ id: 'custom', chip: '직접 입력' }]).forEach(function (p) {
+    SMS_PRESETS.concat([{ id: 'custom', chip: '직접' }]).forEach(function (p) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.dataset.id = p.id;
+      b.type = 'button'; b.className = 'chip preset'; b.dataset.id = p.id;
       b.textContent = p.chip;
       b.addEventListener('click', function () { applySmsPreset(p.id); });
       box.appendChild(b);
-    });
-    var tb = $('#sToneChips');
-    TONES.forEach(function (t) {
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'chip'; b.dataset.tone = t; b.textContent = t;
-      b.addEventListener('click', function () { smsCfg.tone = t; $('#sTone').value = t; saveSmsCfg(); syncSmsChips(); });
-      tb.appendChild(b);
     });
     var db = $('#smsDelayChips');
     DELAYS.forEach(function (d) {
@@ -3198,11 +3455,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       b.classList.toggle('sel', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    $$('#sToneChips .chip').forEach(function (b) {
-      var on = b.dataset.tone === smsCfg.tone;
-      b.classList.toggle('sel', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
+    syncToneUI($('#sToneSelect'), $('#sTone'), smsCfg.tone);
     $$('#smsDelayChips .chip').forEach(function (b) {
       var on = Number(b.dataset.delay) === smsCfg.delay;
       b.classList.toggle('sel', on);
@@ -3222,6 +3475,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     fillSmsInputs();
     syncSmsChips();
     saveSmsCfg();
+    fitAllTextareas();
   }
 
   function switchTab(tab) {
@@ -3232,6 +3486,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (ts) { ts.classList.toggle('act', isSms); ts.setAttribute('aria-selected', isSms ? 'true' : 'false'); }
     $('#panePhone').hidden = isSms;
     $('#paneSms').hidden = !isSms;
+    try { requestAnimationFrame(fitAllTextareas); } catch (e) { fitAllTextareas(); }
   }
 
   /* ---------- SMS sound / banner ---------- */
@@ -3585,7 +3840,30 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     $('#sNumber').addEventListener('input', function () { smsCfg.number = this.value; markSmsCustom(); saveSmsCfg(); });
     $('#sFirst').addEventListener('input', function () { smsCfg.first = this.value; markSmsCustom(); saveSmsCfg(); });
     $('#sTopic').addEventListener('input', function () { smsCfg.topic = this.value; markSmsCustom(); saveSmsCfg(); });
-    $('#sTone').addEventListener('input', function () { smsCfg.tone = this.value; syncSmsChips(); saveSmsCfg(); });
+    $('#sTone').addEventListener('input', function () {
+      smsCfg.tone = this.value;
+      var v = this.value.trim();
+      var ts = $('#sToneSelect');
+      if (ts) ts.value = TONES.indexOf(v) >= 0 ? v : CUSTOM_TONE;
+      saveSmsCfg();
+    });
+    $('#sToneSelect').addEventListener('change', function () {
+      if (this.value === CUSTOM_TONE) {
+        $('#sTone').hidden = false;
+        if (!$('#sTone').value.trim()) $('#sTone').value = smsCfg.tone || '';
+        try { $('#sTone').focus(); } catch (e) {}
+      } else {
+        smsCfg.tone = this.value;
+        $('#sTone').value = this.value;
+        $('#sTone').hidden = true;
+        saveSmsCfg();
+        syncSmsChips();
+      }
+    });
+    $('#smsKeyBadge').addEventListener('click', function () {
+      switchTab('phone');
+      revealKeyCard(false);
+    });
 
     $('#btnSmsStart').addEventListener('click', onSmsStartClick);
 
@@ -3630,6 +3908,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   ============================================================ */
   function init() {
     call.audioEl = $('#callAudio');
+    buildToneSelects();
     buildChips();
     loadCfg();
     syncChips();
@@ -3640,6 +3919,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     bindSms();
     switchTab('phone');
     updateKeyUI();
+    fitAllTextareas();
     showScreen('setup');
     registerSW();
   }
