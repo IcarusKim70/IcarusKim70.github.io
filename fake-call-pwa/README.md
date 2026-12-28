@@ -2,6 +2,13 @@
 
 미리 적어 둔 **초기 대사(첫 마디)** 와 **대화 주제·상황**, **말투** 그대로 이어지는 양방향 AI 음성 통화 + **갤럭시 다크 문자**를 합친 웹앱입니다.
 
+**v8: 이상한 멘트·이름 반복 수정 + 첫 마디 재생 중 에코 차단**
+- **시스템·상담원 멘트 금지**: Realtime 지침(`buildRealtimeInstructions()`)에 `접속 확인했습니다`·`연결됐습니다`·`확인했습니다`·`무엇을 도와드릴까요`·`네 말씀하세요`·`AI`·`어시스턴트` 같은 기계적 멘트 금지, 상대 이름·호칭(`여보세요`·`팀장님` 등) 반복 호출 금지(꼭 필요할 때 한 번만), 테스트·연결 상태 언급 금지, 같은 문장·질문 반복 금지를 명시했습니다.
+- **첫 마디 지침 단호하게 정리**: 초기 `response.create` 지침을 "방금 상대가 전화를 받았다. 인사 추가, 연결 확인, 이름 반복, 군더더기 없이 오직 아래 첫 마디 한 번만 …" 형식으로 짧게 바꿨습니다.
+- **첫 마디 에코 차단(`initGuard`)**: 데이터 채널이 열려 초기 대사를 말하기 직전에 로컬 마이크 트랙을 일시 음소거(`enabled=false`)하고, `response.done`/`output_audio_buffer.stopped`(안전망 최대 4.5초 타이머)에 해제합니다. 해제 시 수동 음소거 상태가 아니면 마이크를 복원하고 `input_audio_buffer.clear` 를 1회 보내 잡음·에코 버퍼를 비웁니다. 잠금 중 받은 `input_audio_buffer.speech_started` 는 무시합니다.
+- **VAD 문턱 상향**: `server_vad.threshold` 를 `0.5 → 0.62`로 올려 스피커 에코·주변 잡음이 다음 응답을 헛발질로 촉발하는 현상을 줄였습니다.
+- 서비스 워커 캐시 `fake-call-pwa-v8`.
+
 **v7: 벨소리·상대 목소리 무음 수정 + `벨 울림 지연` 메인 화면 노출**
 - **벨소리**: 검증된 실제 MP3(`ringtone.mp3`, 2.9초 루프)를 1순위로 재생하고, 실패할 때만 예전 Web Audio 합성음으로 폴백합니다. `전화 걸려오게 하기` 클릭(사용자 제스처) 때 무음으로 한 번 재생해 자동재생 잠금만 풀어 둡니다.
 - **마이크 선점 제거**: 수신 전(`prewarmRealtime`)에는 `getUserMedia`를 부르지 않고, **`전화 받기`(acceptCall) 클릭 시점에만** 마이크를 엽니다(안드로이드에서 오디오 세션이 통화 모드로 바뀌어 벨소리가 죽는 문제 예방).
@@ -21,7 +28,7 @@
 |---|---|
 | `index.html` | 앱 전체 (전화·문자·통화 중·대화방 화면 + 로직, 단일 완결형 HTML/CSS/JS) |
 | `manifest.json` | PWA 매니페스트 (`name: 페이크 콜`, `display: standalone`, `theme_color/background_color: #0E0E0E`) |
-| `sw.js` | 오프라인 기본 캐시 서비스 워커 (OpenAI API 호출은 절대 캐시하지 않음, `CACHE_NAME = fake-call-pwa-v7`, `ringtone.mp3` 프리캐시) |
+| `sw.js` | 오프라인 기본 캐시 서비스 워커 (OpenAI API 호출은 절대 캐시하지 않음, `CACHE_NAME = fake-call-pwa-v8`, `ringtone.mp3` 프리캐시) |
 | `ringtone.mp3` | 벨소리용 실제 MP3 루프 (2.9초 · `mini-apps/fake-call-sms/audio/ringtone.mp3`와 동일 파일) |
 | `icon-192.png`, `icon-512.png` | 다크 + 초록 전화 아이콘 |
 | `make_icons.py` | 아이콘 생성 스크립트 (Playwright + PIL) |
@@ -108,7 +115,7 @@
 
 - `sw.js` 는 **같은 출처의 GET 정적 파일만** 캐시합니다. `api.openai.com` 요청(POST)은 서비스 워커가 건드리지 않으며 캐시에 남지 않습니다.
 - 앱 화면은 오프라인에서도 열리지만, **통화(실시간 WebRTC 또는 음성 인식·답변·TTS)는 인터넷 연결이 필요합니다.**
-- 파일을 고쳐 다시 올릴 때는 `sw.js` 의 `CACHE_NAME` 버전(현재 `fake-call-pwa-v7`)을 올려 주세요. 그래야 폰이 새 화면을 받습니다.
+- 파일을 고쳐 다시 올릴 때는 `sw.js` 의 `CACHE_NAME` 버전(현재 `fake-call-pwa-v8`)을 올려 주세요. 그래야 폰이 새 화면을 받습니다.
 - `ringtone.mp3` 도 `sw.js` 프리캐시 목록에 들어 있어 오프라인에서도 벨소리가 울립니다.
 
 ### 말 끝 감지(VAD) 조정 팁
@@ -158,6 +165,7 @@ python3 test_pwa.py
 
 - 390×844 모바일 뷰포트 + **짧은 브라우저 뷰포트(390×660 · 360×640)** + **문자 흐름(배너 → 대화방 → AI 답장)** 을 로컬 HTTP 서버로 페이지를 띄우고 Playwright(Chromium)로 검증합니다.
 - `getUserMedia` / `MediaRecorder` / Web Audio analyser / **`RTCPeerConnection`(데이터 채널·SDP)·OpenAI API(`speech`, `transcriptions`, `chat/completions`, `realtime/client_secrets`, `realtime/calls`)** 는 테스트 안에서만 모킹합니다.
+- v8 검증: `client_secrets` 지침·초기 `response.create` 지침에 `접속 확인`·`반복` 금지 규칙 포함, `RT_VAD_THRESHOLD === 0.62` 전송, 초기 대사 발화 시 마이크 트랙 `enabled === false`(initGuard) → `response.done` 후 `enabled === true` + `input_audio_buffer.clear` 1회 전송, 잠금 중 `speech_started` 무시, 수동 음소거 시 복원하지 않음, 4.5초 안전 타이머로 영구 음소거 없음
 - v7 검증: **`벨 울림 지연` 칩 5개가 세부 설정 닫힘 상태의 메인 화면(목소리 바로 아래)**에 보이고 클릭·저장·새로고침 유지, **문자 수신 지연**도 문자 탭 메인 화면에 노출(세부 설정에 중복 없음), `ringtone.mp3` 200 OK·프리캐시 포함, `전화 걸려오게 하기` 직후 `ringAudio.play()` 프라임 호출·**대기/수신 화면에서 `getUserMedia` 0회 · `acceptCall()` 시점에만 1회**, `pc.ontrack` 시 `rtRemoteAudio.play()` 명시 호출(muted=false·volume=1), `play()` 거부 시 **`소리 켜기`** 버튼·안내 자막 → 탭하면 재시도·성공 시 숨김, 연결 지연(`오디오 연결 대기 중…`)·`OpenAI 오류:`·`disconnected`·`dc.onerror` 진단 문구
 - v6 검증: 목소리 칩 6개 메인 노출·클릭·저장·새로고침, 예전 음성 매핑(`onyx`→`cedar`, `nova`→`marin`, `fable`→`ash`), `client_secrets` 본문·헤더(베타 헤더 없음 · `server_vad` · `voice` · `speed` · 긴박한 감정 지시), SDP 교환·데이터 채널 `response.create`·자막 델타·종료 시 정리(누수 0), 연결 실패 3종(401·SDP 500·네트워크)과 `기존 방식으로 통화` 전환, `360/390/412 × 100/130/150%` 가로 오버플로 0건, 콘솔/페이지 에러 0건
 - 스크린샷: `shots/v7_phone_main.png`(메인 화면 목소리 + 벨 울림 지연), `shots/v7_incoming_ring.png`, `shots/v7_sound_on.png`(소리 켜기 버튼), `shots/v7_realtime_diag.png`, `shots/v6_phone_main.png`, `shots/v6_details.png`, `shots/v6_call_realtime.png`, `shots/v6_realtime_error.png` 외 기존 화면들

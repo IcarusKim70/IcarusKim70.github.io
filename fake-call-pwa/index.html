@@ -1950,7 +1950,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   var VAD_THRESHOLD = 0.028;    // 정규화 RMS 기준 (기존 엔진 로컬 VAD)
   var VAD_SILENCE_MS = 500;     // 기본 말 끝 감지 = 보통 0.50s
   var VAD_PRESETS = [[350, '빠름', '0.35s'], [500, '보통', '0.50s'], [800, '여유', '0.80s']];
-  var RT_VAD_THRESHOLD = 0.5;
+  var RT_VAD_THRESHOLD = 0.62;   // v8: 0.5 → 0.62 (스피커 에코·주변 잡음 헛발질로 다음 응답이 촉발돼 이름을 반복하던 현상 감소)
   var RT_VAD_PREFIX_MS = 250;
   var MAX_SPEECH_MS = 20000;    // 한 번에 최대 말 길이
   var MAX_WAIT_MS = 25000;      // 말을 시작하지 않으면 조용히 다시 듣기
@@ -3408,6 +3408,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   ============================================================ */
   var RT_AUDIO_CONSTRAINTS = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
   var RT_CONN_SLOW_MS = 2500;    // v7: 연결이 이만큼 지연되면 자막에 '오디오 연결 대기 중…' 진단
+  var RT_INIT_GUARD_MS = 4500;   // v8: 첫 마디 재생 중 마이크 잠금(에코·오인식 차단) 안전 타이머 — 최대 4.5초 뒤 반드시 해제
   var rt = {
     pc: null,
     dc: null,
@@ -3416,6 +3417,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     prewarmPromise: null,
     prewarmError: null,
     connTimer: null,
+    initGuard: false,
+    initGuardTimer: null,
     capId: null,
     capText: '',
     capIndex: -1
@@ -3522,6 +3525,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     L.push('3. 이모지, 마크다운, 괄호 지문(행동·표정 묘사), ㅋㅋ·ㅎㅎ 같은 웃음 표현은 절대 쓰지 마라.');
     L.push('4. 목소리로 말하는 것이므로 기호나 영문 약어 없이 말하듯 자연스럽게 말하라.');
     L.push('5. 절대 안내원이나 AI처럼 차분하게 읽지 마라. 실제 사람처럼 자연스러운 감정·호흡·구어체로 1~2문장만 말하라.');
+    L.push("6. 절대 '접속 확인했습니다', '연결됐습니다', '연결되었습니다', '통화가 연결되었습니다', '확인했습니다', '무엇을 도와드릴까요', '네 말씀하세요', 'AI', '어시스턴트' 같은 기계적·시스템·상담원 멘트를 절대 하지 마라.");
+    L.push("7. 상대의 이름이나 호칭('여보세요', '팀장님', '김 대리' 등)을 여러 번 반복해 부르지 마라. 꼭 필요할 때 한 번만 자연스럽게 말해라.");
+    L.push('8. 상대가 방금 막 전화를 받아 통화가 이미 진행 중이다. 테스트·연결 상태를 언급하지 말고 곧바로 역할에 몰입해 자연스러운 한국어 구어체 1~2문장으로만 말하라.');
+    L.push('9. 같은 문장이나 같은 질문을 두 번 이상 반복하지 마라.');
     return L.join('\n');
   }
 
@@ -3530,11 +3537,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     var tone = String(cfg.tone || '').trim() || '자연스럽고 편안한 말투';
     var plan = voicePlan();
     var L = [];
-    L.push('지금 전화 통화가 막 연결되었다. 너는 전화를 건 사람답게 첫 마디를 먼저 말한다.');
-    L.push('[말투·분위기] ' + tone);
+    L.push('방금 상대가 전화를 받았다. 인사 추가, 연결 확인, 이름 반복, 군더더기 없이 오직 아래 첫 마디 한 번만 [' + tone + '] 톤으로 자연스럽게 말하고 상대 대답을 기다려라:');
+    L.push('"' + first + '"');
     if (cfg.toneAuto !== false && plan.instructions) L.push('[감정·연기 지침] ' + plan.instructions);
-    L.push('첫 마디(그대로 말할 것): "' + first + '"');
-    L.push('위 감정·톤과 말투를 살려 실제 사람이 전화로 말하듯 자연스럽게 이 첫 마디만 그대로 말하라. 문장을 바꾸거나 덧붙이지 마라.');
+    L.push("금지: '접속 확인'·'연결'·'연결되었습니다'·'여보세요 반복', 인사 덧붙이기, 이름 여러 번 부르기, 같은 말 두 번 반복. 위 문장을 바꾸거나 덧붙이지 말고 딱 한 번만 말하라.");
     return L.join('\n');
   }
 
@@ -3616,6 +3622,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 
   function teardownRealtime() {
     clearRtConnTimer();
+    if (rt.initGuardTimer) { clearTimeout(rt.initGuardTimer); rt.initGuardTimer = null; }
+    rt.initGuard = false;
     hideSoundOnBtn();
     var dc = rt.dc; rt.dc = null;
     if (dc) {
@@ -3677,12 +3685,17 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       return;
     }
     if (type === 'input_audio_buffer.speech_started') {
+      // v8: 초기 대사 재생 중(initGuard)에는 내 마이크가 잠겨 있으므로 에코·오인식에 의한 speech_started 는 무시
+      // (초기 대사가 끊기거나 두 번 말하지 않게 보호)
+      if (rt.initGuard === true) return;
       // 상대가 말하는 중이어도 끼어들기(barge-in)를 자연스럽게 허용
       rt.capId = null; rt.capText = ''; rt.capIndex = -1;
       if (call.phase !== 'error' && !call.muted && !call.onHold) { setPhase('listening'); setStatus('듣는 중…'); }
       return;
     }
     if (type === 'response.done' || type === 'output_audio_buffer.stopped') {
+      // v8: 첫 마디 재생이 끝나면 마이크 잠금 해제 + 에코 버퍼 비우기
+      clearRtInitGuard(epoch);
       if (call.phase === 'speaking' && !call.muted && !call.onHold) { setPhase('listening'); setStatus('듣는 중…'); }
       return;
     }
@@ -3694,10 +3707,35 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     }
   }
 
+  // v8: 첫 마디 재생 동안 로컬 마이크를 잠근다(initGuard). 잠금 해제 시 수동 음소거가 아니면
+  // 마이크를 복원하고, 대기 중 들어간 잡음·에코 버퍼를 input_audio_buffer.clear 로 1회 비운다.
+  function clearRtInitGuard(epoch) {
+    if (rt.initGuardTimer) { clearTimeout(rt.initGuardTimer); rt.initGuardTimer = null; }
+    if (!rt.initGuard) return;
+    rt.initGuard = false;
+    if (epoch !== undefined && epoch !== call.epoch) return;
+    if (!call.active || call.muted || call.onHold) return;   // 사용자가 수동 음소거/대기 중이면 복원하지 않는다
+    if (rt.stream) {
+      try { rt.stream.getAudioTracks().forEach(function (t) { t.enabled = true; }); } catch (e) {}
+    }
+    sendRtEvent({ type: 'input_audio_buffer.clear' });
+  }
+
   function onRealtimeOpen(epoch) {
     if (epoch !== call.epoch || !call.active) return;
     var first = String(cfg.firstLine || '').trim();
     if (first) {
+      // v8: 초기 대사가 스피커로 나오는 동안 내 마이크를 일시 음소거해 에코·오인식으로
+      // 다음 응답이 헛발질하지 않게 막는다 (response.done/stopped 또는 최대 4.5초 타이머로 해제)
+      rt.initGuard = true;
+      try {
+        if (rt.stream) rt.stream.getAudioTracks().forEach(function (t) { if (!call.muted) t.enabled = false; });
+      } catch (e) {}
+      if (rt.initGuardTimer) clearTimeout(rt.initGuardTimer);
+      rt.initGuardTimer = setTimeout(function () {
+        rt.initGuardTimer = null;
+        clearRtInitGuard(epoch);
+      }, RT_INIT_GUARD_MS);
       // 초기 대사: 지정된 감정/톤으로 그대로 먼저 말하도록 response.create 를 즉시 보낸다
       sendRtEvent({ type: 'response.create', response: { instructions: buildRealtimeInitialInstructions() } });
       setPhase('speaking');
@@ -4018,7 +4056,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     call.muted = !call.muted;
     setControlState($('#ctlMute'), call.muted);
     if (call.micStream) {
-      try { call.micStream.getTracks().forEach(function (t) { t.enabled = !call.muted; }); } catch (e) {}
+      try { call.micStream.getTracks().forEach(function (t) { t.enabled = !call.muted && !(call.engineUsed === 'realtime' && rt.initGuard); }); } catch (e) {}
     }
     if (call.engineUsed === 'realtime') {
       if (call.phase === 'error') return;
@@ -4044,7 +4082,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     setControlState($('#ctlHold'), call.onHold);
     if (call.engineUsed === 'realtime') {
       if (call.micStream) {
-        try { call.micStream.getTracks().forEach(function (t) { t.enabled = !call.onHold && !call.muted; }); } catch (e) {}
+        try { call.micStream.getTracks().forEach(function (t) { t.enabled = !call.onHold && !call.muted && !rt.initGuard; }); } catch (e) {}
       }
       if (call.phase === 'error') return;
       if (call.onHold) { setPhase('hold'); setStatus('대기 중'); }
