@@ -6,7 +6,7 @@
  */
 'use strict';
 
-var CACHE_NAME = 'fake-call-pwa-v10';
+var CACHE_NAME = 'fake-call-pwa-v11';
 var PRECACHE = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './ringtone.mp3'];
 
 self.addEventListener('install', function (event) {

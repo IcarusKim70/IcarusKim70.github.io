@@ -1479,6 +1479,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
         <textarea class="inp" id="fFirst" rows="2" placeholder="전화 받자마자 상대가 할 말"></textarea>
       </label>
       <label class="field">
+        <span class="lbl">나와의 관계</span>
+        <input class="inp" id="fRelation" type="text" autocomplete="off" placeholder="예: 직장 팀장(내 상사), 아내, 대학 친구, 거래처 부장">
+      </label>
+      <label class="field">
         <span class="lbl">대화 주제 · 상황</span>
         <textarea class="inp" id="fTopic" rows="3" placeholder="예: 내일 오전 임원 보고 자료 수정 요청. 내가 이동 중이라 30분 뒤 메일로 보내겠다고 하면 알겠다고 마무리."></textarea>
       </label>
@@ -1925,7 +1929,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   // localStorage 키 — API 키는 오직 브라우저 localStorage(fcp_api_key)에만 저장한다.
   var K = {
     preset: 'fcp_preset', name: 'fcp_name', number: 'fcp_number', first: 'fcp_first',
-    topic: 'fcp_topic', tone: 'fcp_tone', voice: 'fcp_voice', model: 'fcp_model',
+    topic: 'fcp_topic', relation: 'fcp_relation', tone: 'fcp_tone', voice: 'fcp_voice', model: 'fcp_model',
     rtModel: 'fcp_rt_model', engine: 'fcp_engine',
     delay: 'fcp_delay', vad: 'fcp_vad', toneAuto: 'fcp_tone_auto', key: 'fcp_api_key'
   };
@@ -1998,21 +2002,25 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       firstLine: '어, 지금 어디야? 회의 곧 시작하는데 빨리 들어와.',
       topic: '긴급 회의 참석 요청. 회의가 곧 시작하니 지금 바로 들어오라고 다그치고, 도착하면 연락하라고 한다.',
       tone: '반말·급함', voice: 'cedar',
+      relation: '직장 팀장(나의 직속 상사). 나는 같은 팀 팀원. 업무 얘기 위주, 사적인 얘기는 거의 안 함',
       hist: { calls: '14회', last: '3일 전', avg: '2분 이내', msgLabel: '어제 발신 메시지', msg: '회의 자료 3시 전까지 정리해서 보내줘.' } },
     { id: 'home', chip: '가족', name: '집', number: '010-3119-2746', label: '가족',
       firstLine: '여보세요, 나야. 오늘 몇 시쯤 와?',
       topic: '저녁에 몇 시쯤 오는지 묻고, 같이 저녁을 먹으려고 기다린다고 말한 뒤 들어올 때 우유를 사 오라고 당부한다.',
       tone: '반말·다정함', voice: 'marin',
+      relation: '배우자(아내). 함께 사는 가족이라 편하고 다정하게 말함',
       hist: { calls: '38회', last: '어제', avg: '3분 이내', msgLabel: '2일 전 발신 메시지', msg: '저녁에 들를게요. 뭐 필요한 거 있어?' } },
     { id: 'hospital', chip: '병원', name: '병원', number: '02-6401-1177', label: '병원',
       firstLine: '안녕하세요, 한빛내과입니다. 예약 시간 안내드리려고 전화드렸어요.',
       topic: '오늘 오후 3시 예약 시간 안내. 5분 전까지 접수하고, 신분증과 처방전을 챙겨 2층으로 오라고 안내한다.',
       tone: '존댓말·정중함', voice: 'marin',
+      relation: '다니는 병원의 접수 직원. 나는 그 병원 예약 환자. 업무적·사무적인 관계',
       hist: { calls: '3회', last: '42일 전', avg: '1분 이내', msgLabel: '6일 전 발신 메시지', msg: '[한빛내과] 예약 확인 안내드립니다.' } },
     { id: 'client', chip: '거래처', name: '거래처', number: '010-5860-2314', label: '거래처',
       firstLine: '안녕하세요, 박 부장입니다. 어제 보내주신 견적서 잘 봤습니다.',
       topic: '견적서 단가 조정 요청. 수량 500 기준으로 단가를 조금 낮춰 줄 수 있는지 묻고, 수정본을 오전 중으로 회신받고 싶어 한다.',
       tone: '존댓말·정중함', voice: 'ash',
+      relation: '거래처 구매 담당 부장. 나는 납품하는 회사 담당자. 정중한 비즈니스 관계',
       hist: { calls: '9회', last: '8일 전', avg: '4분 이내', msgLabel: '2일 전 발신 메시지', msg: '수정 견적서 오늘 오전 중으로 보내드리겠습니다.' } }
   ];
   var CUSTOM = { id: 'custom', chip: '직접' };
@@ -2062,7 +2070,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     return null;
   }
 
-  var cfg = { preset: 'team', name: '', number: '', firstLine: '', topic: '', tone: '', voice: VOICE_DEFAULT,
+  var cfg = { preset: 'team', name: '', number: '', firstLine: '', topic: '', relation: '', tone: '', voice: VOICE_DEFAULT,
     model: DEFAULT_MODEL, rtModel: RT_MODEL_DEFAULT, engine: 'realtime', delay: 5, vad: VAD_SILENCE_MS, toneAuto: true };
 
   function currentModel() {
@@ -2084,6 +2092,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     LS.set(K.number, cfg.number);
     LS.set(K.first, cfg.firstLine);
     LS.set(K.topic, cfg.topic);
+    LS.set(K.relation, cfg.relation || '');
     LS.set(K.tone, cfg.tone);
     LS.set(K.voice, cfg.voice);
     LS.set(K.model, cfg.model);
@@ -2102,12 +2111,16 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       cfg.preset = 'team';
       cfg.name = p.name; cfg.number = p.number; cfg.firstLine = p.firstLine;
       cfg.topic = p.topic; cfg.tone = p.tone; cfg.voice = normalizeVoice(p.voice);
+      cfg.relation = p.relation || '';
     } else {
       cfg.preset = savedPreset;
       cfg.name = LS.get(K.name, '');
       cfg.number = LS.get(K.number, '');
       cfg.firstLine = LS.get(K.first, '');
       cfg.topic = LS.get(K.topic, '');
+      cfg.relation = LS.get(K.relation, '');
+      // v11: 예전 저장값에는 관계가 없으니 프리셋 기본값으로 채운다
+      if (!cfg.relation) { var sp = findPreset(savedPreset); if (sp) cfg.relation = sp.relation || ''; }
       cfg.tone = LS.get(K.tone, '');
       var savedVoice = LS.get(K.voice, null);
       cfg.voice = normalizeVoice(savedVoice === null ? VOICE_DEFAULT : savedVoice);
@@ -2138,6 +2151,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     $('#fNumber').value = cfg.number;
     $('#fFirst').value = cfg.firstLine;
     $('#fTopic').value = cfg.topic;
+    $('#fRelation').value = cfg.relation || '';
     $('#fTone').value = cfg.tone;
     $('#fModel').value = currentModel();
     $('#apiKey').value = getKey();
@@ -2148,6 +2162,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     cfg.number = $('#fNumber').value;
     cfg.firstLine = $('#fFirst').value;
     cfg.topic = $('#fTopic').value;
+    cfg.relation = $('#fRelation').value;
     cfg.tone = $('#fTone').value;
     var model = $('#fModel').value;
     if (cfg.engine === 'legacy') cfg.model = model; else cfg.rtModel = model;
@@ -2337,6 +2352,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       cfg.number = p.number;
       cfg.firstLine = p.firstLine;
       cfg.topic = p.topic;
+      cfg.relation = p.relation || '';
       cfg.tone = p.tone;
       cfg.voice = p.voice;
     } else {
@@ -2345,6 +2361,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       cfg.number = '';
       cfg.firstLine = '';
       cfg.topic = '';
+      cfg.relation = '';
       if (!cfg.tone) cfg.tone = '존댓말·정중함';
       if (VOICE_IDS.indexOf(cfg.voice) < 0 && RT_VOICES_ALLOWED.indexOf(cfg.voice) < 0) cfg.voice = VOICE_DEFAULT;
     }
@@ -2352,6 +2369,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     $('#fNumber').value = cfg.number;
     $('#fFirst').value = cfg.firstLine;
     $('#fTopic').value = cfg.topic;
+    $('#fRelation').value = cfg.relation || '';
     $('#fTone').value = cfg.tone;
     syncChips();
     saveCfg();
@@ -2553,6 +2571,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   }
   function startRingtone() {
     stopRingtone();
+    try { prefetchRtSecret(); } catch (e) {}
     ring.seq++;
     var seq = ring.seq;
     var el = getRingAudio();
@@ -2905,6 +2924,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     var first = String(cfg.firstLine || '').trim();
     var L = [];
     L.push('너는 지금 사용자에게 전화를 건 ' + name + (num ? ' (' + num + ')' : '') + ' 역할로, 실제 전화 통화를 하고 있다.');
+    var rel = String(cfg.relation || '').trim();
+    if (rel) L.push('[나(전화 받는 사용자)와 너의 관계] ' + rel);
     L.push('[말투·분위기] ' + tone);
     L.push('[통화 주제·상황] ' + topic);
     if (first) L.push('[첫 마디] 통화가 시작될 때 너는 이미 "' + first + '"라고 말했다. 같은 말을 반복하지 말고 그 다음 대화를 이어 가라.');
@@ -2915,6 +2936,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     L.push('3. 이모지, 마크다운, 괄호 지문(행동·표정 묘사), ㅋㅋ·ㅎㅎ 같은 웃음 표현은 절대 쓰지 마라.');
     L.push('4. 목소리로 읽어 줄 글이므로 기호나 영문 약어 없이 말하듯 자연스럽게 써라.');
     L.push('5. 답변 문장만 출력하라.');
+    L.push('5-1. 관계에 맞게 말하라: 그 관계의 사람이 이 상황에서 실제로 할 법한 말만, 호칭·존댓말/반말·친밀도를 관계에 맞춘다. 관계·주제에 없는 사람·사건·약속을 지어내지 않는다.');
     L.push('6. 통화는 짧게 끝낸다. 서너 번 주고받으면 용건을 정리하고 자연스럽게 끝인사를 하라. 새 질문을 계속 만들어 통화를 끌지 마라.');
     return L.join('\n');
   }
@@ -3427,8 +3449,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   var RT_INIT_GUARD_MS = 9000;   // v9: 첫 마디 재생 중 마이크 잠금 안전 타이머 — 보통은 재생 종료(output_audio_buffer.stopped)에서 풀리고, 최대 9초 뒤 반드시 해제
   var RT_WRAP_AFTER_RESPONSES = 5;   // v10: 상대(AI)가 첫 마디 포함 5번 말하면 마무리 단계로
   var RT_WRAP_AFTER_MS = 90000;      // v10: 또는 통화 90초가 지나면 마무리 단계로
-  var RT_HELLO_WAIT_MS = 2500;       // v10: 연결 뒤 '여보세요'를 기다리는 시간 (말이 없으면 먼저 첫 마디)
-  var RT_HELLO_MAX_MS = 5000;        // v10: '여보세요'를 말하기 시작했을 때 끝나기를 기다리는 최대 시간
+  var RT_HELLO_WAIT_MS = 1200;       // v10: 연결 뒤 '여보세요'를 기다리는 시간 (말이 없으면 먼저 첫 마디)
+  var RT_HELLO_MAX_MS = 3500;        // v10: '여보세요'를 말하기 시작했을 때 끝나기를 기다리는 최대 시간
   var RT_HANGUP_DELAY_MS = 1200;     // v9: 끝인사 재생이 끝나고 상대가 끊기까지
   var rt = {
     pc: null,
@@ -3535,6 +3557,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     var plan = voicePlan();
     var L = [];
     L.push('너는 지금 사용자에게 전화를 건 ' + name + (num ? ' (' + num + ')' : '') + ' 역할로, 실제 한국어 전화 통화를 하고 있다.');
+    var rel = String(cfg.relation || '').trim();
+    if (rel) L.push('[나(전화 받는 사용자)와 너의 관계] ' + rel);
     L.push('[말투·분위기] ' + tone);
     if (cfg.toneAuto !== false && plan.instructions) L.push('[감정·연기 지침] ' + plan.instructions);
     L.push('[통화 주제·상황] ' + topic);
@@ -3544,6 +3568,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     L.push('1. 지금은 실제 전화 통화다. 실제 전화 통화처럼 1~2문장으로 짧고 자연스럽게 즉시 받아쳐라. 상대의 마지막 말에 바로 이어지는 구어체 한국어로만 답하라. 호흡은 짧고 자연스럽게.');
     L.push('2. 상대가 방금 한 말을 정확히 듣고 그 내용에 먼저 직접 반응하라. 질문을 받으면 답하고, 상대가 한 말(시간·장소·사정·감정)을 받아서 이어 말하라. 정해진 대사를 읊거나 상대 말과 상관없는 말로 넘어가지 마라.');
     L.push('2-1. 상대 말을 잘 못 알아들었으면 지어내지 말고 "응? 뭐라고?", "잘 안 들렸어요" 처럼 짧게 되물어라.');
+    L.push('2-3. 관계에 맞게 말하라: 그 관계의 사람이 실제로 이 상황에서 할 법한 말만 한다. 호칭·존댓말/반말·친밀도·말할 내용의 범위(업무 관계면 사적인 질문이나 애정 표현 금지, 가족이면 업무 보고처럼 딱딱하게 말하지 않기)를 관계에 맞춘다. 관계·주제에 없는 사람·사건·약속을 지어내지 않는다.');
     L.push('2-2. [통화 주제·상황]은 대화의 바탕이다. 상대 말에 반응한 뒤 필요할 때만 자연스럽게 그쪽으로 이어 가라.');
     L.push('3. 이모지, 마크다운, 괄호 지문(행동·표정 묘사), ㅋㅋ·ㅎㅎ 같은 웃음 표현은 절대 쓰지 마라.');
     L.push('4. 목소리로 말하는 것이므로 기호나 영문 약어 없이 말하듯 자연스럽게 말하라.');
@@ -3561,6 +3586,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     var tone = String(cfg.tone || '').trim() || '자연스럽고 편안한 말투';
     var plan = voicePlan();
     var L = [];
+    var relI = String(cfg.relation || '').trim();
+    if (relI) L.push('[관계] ' + relI + ' — 이 관계에 맞는 호칭·말투로 말하라.');
     L.push('방금 상대가 전화를 받고 먼저 말했다(보통 "여보세요"). 그 말에 이어, 실제 사람이 전화 건 쪽에서 첫마디를 꺼내듯 아래 첫 마디의 뜻을 [' + tone + '] 톤으로 자연스럽게 한 번만 말하고 상대 대답을 기다려라. 말투가 자연스러워지도록 어미나 감탄사 정도는 바꿔도 되지만 내용은 늘리지 마라:');
     L.push('"' + first + '"');
     if (cfg.toneAuto !== false && plan.instructions) L.push('[감정·연기 지침] ' + plan.instructions);
@@ -3584,7 +3611,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
               type: 'server_vad',
               threshold: RT_VAD_THRESHOLD,
               prefix_padding_ms: RT_VAD_PREFIX_MS,
-              silence_duration_ms: vadSilenceMs(),
+              // v11: '여보세요'는 짧으니 첫 턴은 300ms 침묵으로 끝을 판단해 첫 마디를 빨리 시작 (첫 마디 뒤 원래 값으로)
+              silence_duration_ms: String(cfg.firstLine || '').trim() ? 300 : vadSilenceMs(),
               // v10: 첫 마디가 있으면 상대(사용자)의 '여보세요'를 듣고 우리가 직접 첫 마디를 시키므로 자동 응답은 처음엔 끈다
               create_response: !String(cfg.firstLine || '').trim(),
               interrupt_response: true
@@ -3863,6 +3891,26 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     setStatus('상대방 말하는 중…');
   }
 
+  // v11: 벨이 울리는 동안 임시 키(client_secrets)를 미리 받아 둬 전화 받은 뒤 연결을 빠르게 한다 (마이크는 받을 때만)
+  function fetchRtSecret(apiKey) {
+    return fetch(API_RT_SECRET, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildRealtimeSessionBody())
+    }).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (body) { return { ok: res.ok, status: res.status, body: body }; });
+    });
+  }
+  function prefetchRtSecret() {
+    rt.secretPrefetch = null;
+    if (cfg.engine === 'legacy') return;
+    var k = getKey();
+    if (!k) return;
+    var p = fetchRtSecret(k);
+    p.catch(function () {});
+    rt.secretPrefetch = { at: Date.now(), promise: p };
+  }
+
   async function startRealtimeCall(epoch) {
     var apiKey = getKey();
     if (!apiKey) { rtFail(epoch, { status: 401 }, 'key'); return; }
@@ -3870,7 +3918,12 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     setPhase('connecting');
     setStatus('연결 중…');
 
-    // 1) 마이크 — v7: '전화 받기'(acceptCall) 클릭 시점에만 연다 (수신 전에는 getUserMedia 호출 없음)
+    // 1) 임시 키 — 벨 울릴 때 미리 받은 것이 있으면(50초 이내) 쓰고, 없으면 지금 받는다. 마이크와 동시에 진행.
+    var pre = rt.secretPrefetch; rt.secretPrefetch = null;
+    var secretP = (pre && Date.now() - pre.at < 50000) ? pre.promise : fetchRtSecret(apiKey);
+    secretP.catch(function () {});
+
+    // 2) 마이크 — v7: '전화 받기'(acceptCall) 클릭 시점에만 연다 (수신 전에는 getUserMedia 호출 없음)
     var stream = null;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { rtFail(epoch, { code: 'mic' }, 'mic'); return; }
     try {
@@ -3884,27 +3937,19 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     rt.stream = stream;
     try { stream.getTracks().forEach(function (t) { t.enabled = !call.muted; }); } catch (e) {}
 
-    // 2) 임시 키(ephemeral secret) 발급 — POST /v1/realtime/client_secrets
     var secretRes;
     try {
-      secretRes = await fetch(API_RT_SECRET, {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + apiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildRealtimeSessionBody())
-      });
+      secretRes = await secretP;
     } catch (err) {
       rtFail(epoch, err, 'net');
       return;
     }
     if (epoch !== call.epoch || !call.active) return;
     if (!secretRes.ok) {
-      var errBody = null; try { errBody = await secretRes.json(); } catch (e) {}
-      rtFail(epoch, httpError(secretRes.status, errBody), 'secret');
+      rtFail(epoch, httpError(secretRes.status, secretRes.body), 'secret');
       return;
     }
-    var secretData = null;
-    try { secretData = await secretRes.json(); } catch (e) { secretData = null; }
-    if (epoch !== call.epoch || !call.active) return;
+    var secretData = secretRes.body;
     var ephemeral = (secretData && (secretData.value || (secretData.client_secret && secretData.client_secret.value))) || '';
     if (!ephemeral) { rtFail(epoch, { code: 'no-secret' }, 'secret'); return; }
 
@@ -4308,6 +4353,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     $('#fNumber').addEventListener('input', function () { cfg.number = this.value; markCustom(); saveCfg(); });
     $('#fFirst').addEventListener('input', function () { cfg.firstLine = this.value; markCustom(); saveCfg(); });
     $('#fTopic').addEventListener('input', function () { cfg.topic = this.value; markCustom(); saveCfg(); });
+    $('#fRelation').addEventListener('input', function () { cfg.relation = this.value; markCustom(); saveCfg(); });
     $('#fTone').addEventListener('input', function () {
       cfg.tone = this.value;
       var v = this.value.trim();
