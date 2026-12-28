@@ -276,6 +276,48 @@ textarea.inp { resize: none; display: block; overflow-y: hidden; }
   font-weight: 700;
 }
 
+/* --- v5: 목소리 톤 자동 조절 스위치 --- */
+.tone-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-width: 0;
+}
+.tone-auto-main { display: flex; flex-direction: column; gap: .22rem; min-width: 0; }
+.tone-now {
+  font-size: .72rem;
+  color: var(--quiet);
+  line-height: 1.35;
+  letter-spacing: -.005em;
+  overflow-wrap: anywhere;
+}
+.switch {
+  flex: none;
+  position: relative;
+  width: 2.6rem;
+  height: 1.55rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--fill);
+  transition: background .15s ease-out, border-color .15s ease-out;
+}
+.switch span {
+  position: absolute;
+  left: .15rem;
+  top: 50%;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: var(--quiet);
+  transform: translateY(-50%);
+  transition: transform .16s cubic-bezier(.2, .9, .3, 1), background .15s ease-out;
+}
+.switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"] span { background: var(--on-accent); transform: translate(1.15rem, -50%); }
+.switch:active { opacity: .85; }
+
 /* --- API 키 없음 안내 배지 --- */
 .key-badge {
   display: flex;
@@ -1430,6 +1472,21 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
         </div>
         <div class="hr" aria-hidden="true"></div>
         <div class="adv-sec">
+          <span class="lbl">말 끝 감지</span>
+          <div class="chips" id="vadChips" role="group" aria-label="말 끝 감지"></div>
+        </div>
+        <div class="hr" aria-hidden="true"></div>
+        <div class="adv-sec">
+          <div class="tone-auto-row">
+            <div class="tone-auto-main">
+              <span class="lbl">목소리 톤 자동 조절</span>
+              <span class="tone-now" id="toneNow">반말·급함 · 긴박하게 · 1.12×</span>
+            </div>
+            <button type="button" class="switch" id="toneAuto" role="switch" aria-checked="true" aria-label="목소리 톤 자동 조절"><span aria-hidden="true"></span></button>
+          </div>
+        </div>
+        <div class="hr" aria-hidden="true"></div>
+        <div class="adv-sec">
           <span class="lbl">목소리</span>
           <div class="chips" id="voiceChips" role="group" aria-label="목소리"></div>
         </div>
@@ -1823,21 +1880,58 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   var K = {
     preset: 'fcp_preset', name: 'fcp_name', number: 'fcp_number', first: 'fcp_first',
     topic: 'fcp_topic', tone: 'fcp_tone', voice: 'fcp_voice', model: 'fcp_model',
-    delay: 'fcp_delay', key: 'fcp_api_key'
+    delay: 'fcp_delay', vad: 'fcp_vad', toneAuto: 'fcp_tone_auto', key: 'fcp_api_key'
   };
 
   var API_SPEECH = 'https://api.openai.com/v1/audio/speech';
   var API_STT = 'https://api.openai.com/v1/audio/transcriptions';
   var API_CHAT = 'https://api.openai.com/v1/chat/completions';
-  var TTS_MODEL = 'tts-1';
+  // v5: 감정·톤 지시(instructions)를 지원하는 gpt-4o-mini-tts. 실패(400/404/모델 미지원) 시에만 tts-1 로 1회 폴백.
+  var TTS_MODEL = 'gpt-4o-mini-tts';
+  var TTS_FALLBACK_MODEL = 'tts-1';
   var STT_MODEL = 'whisper-1';
   var DEFAULT_MODEL = 'gpt-4o-mini';
+  var CHAT_MAX_TOKENS = 100;    // 통화 호흡: 짧고 빠른 1~2문장 답변
 
   // 자동 무음 감지(VAD) 설정
   var VAD_THRESHOLD = 0.028;    // 정규화 RMS 기준
-  var VAD_SILENCE_MS = 1300;    // 말 시작 후 이만큼 조용하면 자동 전송
+  var VAD_SILENCE_MS = 750;     // 말 시작 후 이만큼 조용하면 자동 전송 (v5: 1300 → 750)
+  var VAD_PRESETS = [[550, '빠름'], [750, '보통'], [1150, '여유']];
   var MAX_SPEECH_MS = 20000;    // 한 번에 최대 말 길이
   var MAX_WAIT_MS = 25000;      // 말을 시작하지 않으면 조용히 다시 듣기
+
+  // v5: 말투별 감정·톤 연기 지시 + 말 속도 (gpt-4o-mini-tts instructions / speed)
+  var TONE_VOICE = {
+    '반말·급함': {
+      label: '긴박하게',
+      speed: 1.12,
+      instructions: '지금 긴박하고 다급한 한국어 전화 통화 상황을 연기한다. 조금 빠르고 숨 가쁘게, 걱정하고 재촉하는 억양으로 말한다. 과장된 연극조가 아니라 현실적인 전화 통화 톤을 유지하고, 문장 사이 호흡을 짧게 끊어 즉시 받아치는 느낌으로 말한다.'
+    },
+    '존댓말·정중함': {
+      label: '정중하게',
+      speed: 1.0,
+      instructions: '차분하고 정중한 한국어 비즈니스 전화 통화 톤을 연기한다. 또렷하고 안정된 속도로, 상대를 배려하는 공손하고 부드러운 억양을 유지한다.'
+    },
+    '반말·다정함': {
+      label: '다정하게',
+      speed: 0.98,
+      instructions: '따뜻하고 편안한 가족·친구와의 한국어 전화 통화 톤을 연기한다. 부드러운 억양과 자연스러운 호흡으로, 다정하고 편안하게 말한다.'
+    },
+    '존댓말·단호함': {
+      label: '단호하게',
+      speed: 1.05,
+      instructions: '단호하고 무게감 있는 한국어 상사·거래처 전화 통화 톤을 연기한다. 핵심만 딱 끊어 말하는 또렷하고 힘 있는 어조를 유지한다.'
+    },
+    '편하게·유쾌함': {
+      label: '유쾌하게',
+      speed: 1.06,
+      instructions: '밝고 유쾌하며 살짝 웃음기가 섞인 한국어 전화 통화 톤을 연기한다. 경쾌한 억양으로 편하게 말한다.'
+    }
+  };
+  var TONE_CUSTOM_SPEED = 1.02;
+
+  // v5: gpt-4o-mini-tts 가 모델 미지원·400·404 를 내면 tts-1 로 한 번만 폴백 (세션 동안 유지)
+  var ttsState = { fallback: false };
 
   /* ============================================================
      presets / chips
@@ -1876,7 +1970,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     return null;
   }
 
-  var cfg = { preset: 'team', name: '', number: '', firstLine: '', topic: '', tone: '', voice: 'nova', model: DEFAULT_MODEL, delay: 5 };
+  var cfg = { preset: 'team', name: '', number: '', firstLine: '', topic: '', tone: '', voice: 'nova', model: DEFAULT_MODEL, delay: 5, vad: 750, toneAuto: true };
 
   function getKey() { return String(LS.get(K.key, '') || '').trim(); }
   function displayName() { return String(cfg.name || '').trim() || '알 수 없음'; }
@@ -1897,6 +1991,9 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     LS.set(K.voice, cfg.voice);
     LS.set(K.model, cfg.model);
     LS.set(K.delay, cfg.delay);
+    LS.set(K.vad, cfg.vad);
+    LS.set(K.toneAuto, cfg.toneAuto === false ? '0' : '1');
+    syncToneAutoUI();
   }
 
   function loadCfg() {
@@ -1921,6 +2018,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     var d = parseInt(LS.get(K.delay, '5'), 10);
     cfg.delay = 5;
     for (var i = 0; i < DELAYS.length; i++) if (DELAYS[i][0] === d) cfg.delay = d;
+    var v = parseInt(LS.get(K.vad, String(VAD_SILENCE_MS)), 10);
+    cfg.vad = VAD_SILENCE_MS;
+    for (var j = 0; j < VAD_PRESETS.length; j++) if (VAD_PRESETS[j][0] === v) cfg.vad = v;
+    cfg.toneAuto = LS.get(K.toneAuto, '1') !== '0';
     if (VOICES.indexOf(cfg.voice) < 0) cfg.voice = 'nova';
 
     $('#fName').value = cfg.name;
@@ -1998,6 +2099,51 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       b.addEventListener('click', function () { cfg.delay = d[0]; saveCfg(); syncChips(); });
       db.appendChild(b);
     });
+    var vab = $('#vadChips');
+    VAD_PRESETS.forEach(function (v) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'chip'; b.dataset.vad = String(v[0]); b.textContent = v[1];
+      b.addEventListener('click', function () { cfg.vad = v[0]; saveCfg(); syncChips(); });
+      vab.appendChild(b);
+    });
+  }
+
+  // v5: 현재 말투·상태에 맞는 TTS 연기 지시·속도 계산
+  function voicePlan() {
+    if (cfg.toneAuto === false) return { speed: 1.0, instructions: '' };
+    var tone = String(cfg.tone || '').trim();
+    var t = TONE_VOICE[tone];
+    if (t) return { speed: t.speed, instructions: t.instructions };
+    // 직접 입력: 말투 텍스트 + 대화 주제·상황 메모 앞부분을 합쳐 지시문 생성
+    var topic = String(cfg.topic || '').trim();
+    if (topic.length > 80) topic = topic.slice(0, 80).replace(/\s+$/, '') + '…';
+    var parts = [];
+    if (tone) parts.push('말투·분위기: ' + tone);
+    if (topic) parts.push('상황: ' + topic);
+    var instructions = parts.length
+      ? ('한국어 전화 통화 음성이다. 다음 말투와 상황을 살려 실제 통화처럼 자연스럽게 연기한다. ' + parts.join('. ') + '.')
+      : '한국어 전화 통화 음성이다. 실제 통화처럼 자연스럽고 편안하게 말한다.';
+    return { speed: TONE_CUSTOM_SPEED, instructions: instructions };
+  }
+  function toneNowText() {
+    if (cfg.toneAuto === false) return '자동 조절 꺼짐 · 기본 목소리 톤 · 1×';
+    var tone = String(cfg.tone || '').trim() || '기본 말투';
+    var plan = voicePlan();
+    var t = TONE_VOICE[String(cfg.tone || '').trim()];
+    return tone + ' · ' + (t ? t.label : '직접 입력') + ' · ' + plan.speed + '×';
+  }
+  function syncToneAutoUI() {
+    var b = $('#toneAuto');
+    if (b) b.setAttribute('aria-checked', cfg.toneAuto !== false ? 'true' : 'false');
+    var el = $('#toneNow');
+    if (el) {
+      var txt = toneNowText();
+      if (el.textContent !== txt) el.textContent = txt;
+    }
+  }
+  function vadSilenceMs() {
+    var v = Number(cfg.vad);
+    return v > 0 ? v : VAD_SILENCE_MS;
   }
 
   function syncChips() {
@@ -2017,6 +2163,12 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       b.classList.toggle('sel', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    $$('#vadChips .chip').forEach(function (b) {
+      var on = Number(b.dataset.vad) === cfg.vad;
+      b.classList.toggle('sel', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    syncToneAutoUI();
   }
 
   function applyPreset(id) {
@@ -2511,7 +2663,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (first) L.push('[첫 마디] 통화가 시작될 때 너는 이미 "' + first + '"라고 말했다. 같은 말을 반복하지 말고 그 다음 대화를 이어 가라.');
     L.push('');
     L.push('규칙:');
-    L.push('1. 지금은 실제 전화 통화다. 상대의 마지막 말에 바로 이어지는 짧고 자연스러운 구어체 한국어 1~2문장으로만 답하라.');
+    L.push('1. 지금은 실제 전화 통화다. 실제 전화 통화처럼 1~2문장으로 짧고 자연스럽게 즉시 받아쳐라. 상대의 마지막 말에 바로 이어지는 구어체 한국어로만 답하라.');
     L.push('2. [통화 주제·상황]의 내용과 흐름을 그대로 따르라. 상대가 다른 이야기를 해도 자연스럽게 주제와 상황 쪽으로 대화를 이끌어 가라.');
     L.push('3. 이모지, 마크다운, 괄호 지문(행동·표정 묘사), ㅋㅋ·ㅎㅎ 같은 웃음 표현은 절대 쓰지 마라.');
     L.push('4. 목소리로 읽어 줄 글이므로 기호나 영문 약어 없이 말하듯 자연스럽게 써라.');
@@ -2575,6 +2727,57 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (call.audioUrl) { try { URL.revokeObjectURL(call.audioUrl); } catch (e) {} call.audioUrl = null; }
   }
 
+  // v5: /v1/audio/speech 요청 본문 — 말투에 맞춘 instructions + speed
+  function buildSpeechBody(text, fallback) {
+    var plan = voicePlan();
+    var body = {
+      model: fallback ? TTS_FALLBACK_MODEL : TTS_MODEL,
+      voice: cfg.voice || 'nova',
+      input: text,
+      response_format: 'mp3',
+      speed: plan.speed
+    };
+    if (!fallback && plan.instructions) body.instructions = plan.instructions;
+    return body;
+  }
+  function isTtsFallbackError(err) {
+    var status = err && err.status;
+    var msg = String((err && err.message) || '').toLowerCase();
+    if (status === 400 || status === 404) return true;
+    return /model/.test(msg) && /(not|unsupported|invalid|exist)/.test(msg);
+  }
+  function requestSpeech(text, ctrl) {
+    return fetch(API_SPEECH, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + getKey(), 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildSpeechBody(text, ttsState.fallback)),
+      signal: ctrl.signal
+    });
+  }
+  // gpt-4o-mini-tts 가 400/404/모델 미지원을 반환할 때만 tts-1 로 1회 재시도(instructions 제외, speed 유지)
+  async function fetchSpeechBlob(text, ctrl, stale) {
+    var res = await requestSpeech(text, ctrl);
+    if (stale()) return null;
+    if (!res.ok) {
+      var body = null;
+      try { body = await res.json(); } catch (e) {}
+      var firstErr = httpError(res.status, body);
+      if (!ttsState.fallback && isTtsFallbackError(firstErr)) {
+        ttsState.fallback = true;   // 이후 통화에서도 tts-1 로 바로 요청
+        res = await requestSpeech(text, ctrl);
+        if (stale()) return null;
+        if (!res.ok) {
+          body = null;
+          try { body = await res.json(); } catch (e) {}
+          throw httpError(res.status, body);
+        }
+      } else {
+        throw firstErr;
+      }
+    }
+    return await res.blob();
+  }
+
   // OpenAI /v1/audio/speech → MP3 blob → <audio> 재생 → 'ended'까지 대기
   // 반환: 'ok' | 'error' | 'stale' | 'cancelled'
   async function speak(epoch, text) {
@@ -2593,24 +2796,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
 
     var blob = null;
     try {
-      var res = await fetch(API_SPEECH, {
-        method: 'POST',
-        headers: { 'Authorization': 'Bearer ' + getKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: TTS_MODEL,
-          voice: cfg.voice || 'nova',
-          input: text,
-          response_format: 'mp3'
-        }),
-        signal: ctrl.signal
-      });
-      if (stale()) return 'stale';
-      if (!res.ok) {
-        var body = null;
-        try { body = await res.json(); } catch (e) {}
-        throw httpError(res.status, body);
-      }
-      blob = await res.blob();
+      blob = await fetchSpeechBlob(text, ctrl, stale);
     } catch (err) {
       if (call.ttsTimer === timer) { clearTimeout(timer); call.ttsTimer = null; }
       if (call.abort === ctrl) call.abort = null;
@@ -2627,6 +2813,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (call.ttsTimer === timer) { clearTimeout(timer); call.ttsTimer = null; }
     if (call.abort === ctrl) call.abort = null;
     if (stale()) return 'stale';
+    if (!blob) return 'stale';
 
     var url = URL.createObjectURL(blob);
     call.audioUrl = url;
@@ -2803,7 +2990,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       }
       if (l.spoke) {
         var silence = now - l.lastVoice;
-        if (silence >= VAD_SILENCE_MS) { stopListen(l, 'auto'); return; }
+        if (silence >= vadSilenceMs()) { stopListen(l, 'auto'); return; }
         if (silence >= 500 && now - l.startedAt >= MAX_SPEECH_MS) { stopListen(l, 'auto'); return; }
       } else if (now - l.startedAt >= MAX_WAIT_MS) {
         stopListen(l, 'reset');
@@ -2894,7 +3081,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       var res = await fetch(API_CHAT, {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + getKey(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: model, messages: buildMessages(), temperature: 0.85 }),
+        body: JSON.stringify({ model: model, messages: buildMessages(), temperature: 0.85, max_tokens: CHAT_MAX_TOKENS }),
         signal: ctrl.signal
       });
       if (epoch !== call.epoch) return '';
@@ -3228,6 +3415,11 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       }
     });
     $('#keyBadge').addEventListener('click', function () { revealKeyCard(false); });
+    $('#toneAuto').addEventListener('click', function () {
+      cfg.toneAuto = (cfg.toneAuto === false);
+      saveCfg();
+      syncToneAutoUI();
+    });
     $('#fModel').addEventListener('input', function () { cfg.model = this.value; saveCfg(); });
     ['#fFirst', '#fTopic', '#sFirst', '#sTopic'].forEach(function (sel) {
       $(sel).addEventListener('input', function () { fitTextarea(this); });
