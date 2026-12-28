@@ -278,6 +278,7 @@ textarea.inp { resize: none; display: block; overflow-y: hidden; }
 
 /* --- v6: 메인 화면 목소리 선택 칩 (핵심 6개 · 3×2) --- */
 .voice-field { gap: .5rem; }
+.voice-desc { font-size: .74rem; color: var(--quiet); line-height: 1.35; min-height: 1em; }
 .voice-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr)); gap: .3rem; min-width: 0; }
 .voice-chips .chip {
   width: 100%;
@@ -1492,6 +1493,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       <div class="field voice-field">
         <span class="lbl">목소리</span>
         <div class="chips voice-chips" id="voiceChips" role="group" aria-label="목소리"></div>
+        <span class="voice-desc" id="voiceDesc"></span>
       </div>
       <div class="field delay-field">
         <span class="lbl">벨 울림 지연</span>
@@ -2015,13 +2017,18 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   ];
   var CUSTOM = { id: 'custom', chip: '직접' };
   var HIST_DEFAULT = { calls: '2회', last: '18일 전', avg: '1분 이내', msgLabel: '5일 전 발신 메시지', msg: '안녕하세요, 잠깐 통화 가능하세요?' };
+  // v10: Realtime 이 지원하는 목소리 10개 전체. 성별·특징은 들리는 느낌 기준(공식 구분 아님).
   var VOICES = [
-    { id: 'cedar', label: 'cedar · 남' },
-    { id: 'marin', label: 'marin · 여' },
-    { id: 'ash', label: 'ash' },
-    { id: 'coral', label: 'coral' },
-    { id: 'sage', label: 'sage' },
-    { id: 'shimmer', label: 'shimmer' }
+    { id: 'cedar',   label: 'cedar · 남',   desc: '남성 · 차분한 중저음, 가장 자연스러움 (추천)' },
+    { id: 'ash',     label: 'ash · 남',     desc: '남성 · 또렷하고 단단한 목소리' },
+    { id: 'echo',    label: 'echo · 남',    desc: '남성 · 담백하고 젊은 느낌' },
+    { id: 'ballad',  label: 'ballad · 남',  desc: '남성 · 부드럽고 감성적인 톤' },
+    { id: 'verse',   label: 'verse · 남',   desc: '남성 · 생기 있고 표현이 풍부함' },
+    { id: 'marin',   label: 'marin · 여',   desc: '여성 · 밝고 자연스러움, 가장 사람 같음 (추천)' },
+    { id: 'coral',   label: 'coral · 여',   desc: '여성 · 따뜻하고 친근한 목소리' },
+    { id: 'sage',    label: 'sage · 여',    desc: '여성 · 차분하고 지적인 느낌' },
+    { id: 'shimmer', label: 'shimmer · 여', desc: '여성 · 맑고 상냥한 톤' },
+    { id: 'alloy',   label: 'alloy · 중성', desc: '중성 · 무난하고 균형 잡힌 목소리' }
   ];
   var VOICE_IDS = VOICES.map(function (v) { return v.id; });
   // v6: Realtime API 가 받는 음성 전체 (추천 6개 + 예전 저장값 호환)
@@ -2029,6 +2036,13 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   // v6: gpt-realtime-2.1-mini 가 지원하지 않는 예전 음성 자동 매핑
   var VOICE_MIGRATE = { onyx: 'cedar', nova: 'marin', fable: 'ash' };
   var VOICE_DEFAULT = 'cedar';
+  function updateVoiceDesc() {
+    var el = document.getElementById('voiceDesc');
+    if (!el) return;
+    var v = null;
+    for (var i = 0; i < VOICES.length; i++) if (VOICES[i].id === cfg.voice) v = VOICES[i];
+    el.textContent = v ? v.desc : '';
+  }
   function normalizeVoice(v) {
     var s = String(v == null ? '' : v).trim().toLowerCase();
     if (VOICE_MIGRATE[s]) return VOICE_MIGRATE[s];
@@ -2191,9 +2205,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     voiceItems.forEach(function (v) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'chip'; b.dataset.voice = v.id; b.textContent = v.label;
-      b.addEventListener('click', function () { cfg.voice = v.id; saveCfg(); syncChips(); });
+      b.addEventListener('click', function () { cfg.voice = v.id; saveCfg(); syncChips(); updateVoiceDesc(); });
       vb.appendChild(b);
     });
+    updateVoiceDesc();
     var db = $('#delayChips');
     DELAYS.forEach(function (d) {
       var b = document.createElement('button');
@@ -2896,7 +2911,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     L.push('');
     L.push('규칙:');
     L.push('1. 지금은 실제 전화 통화다. 실제 전화 통화처럼 1~2문장으로 짧고 자연스럽게 즉시 받아쳐라. 상대의 마지막 말에 바로 이어지는 구어체 한국어로만 답하라.');
-    L.push('2. [통화 주제·상황]의 내용과 흐름을 그대로 따르라. 상대가 다른 이야기를 해도 자연스럽게 주제와 상황 쪽으로 대화를 이끌어 가라.');
+    L.push('2. 상대가 방금 한 말에 먼저 직접 반응하라. 질문엔 답하고, 상대가 한 말을 받아서 이어 말하라. [통화 주제·상황]은 바탕으로 삼되 상대 말과 상관없는 말로 넘어가지 마라.');
     L.push('3. 이모지, 마크다운, 괄호 지문(행동·표정 묘사), ㅋㅋ·ㅎㅎ 같은 웃음 표현은 절대 쓰지 마라.');
     L.push('4. 목소리로 읽어 줄 글이므로 기호나 영문 약어 없이 말하듯 자연스럽게 써라.');
     L.push('5. 답변 문장만 출력하라.');
@@ -3410,8 +3425,10 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
   var RT_AUDIO_CONSTRAINTS = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
   var RT_CONN_SLOW_MS = 2500;    // v7: 연결이 이만큼 지연되면 자막에 '오디오 연결 대기 중…' 진단
   var RT_INIT_GUARD_MS = 9000;   // v9: 첫 마디 재생 중 마이크 잠금 안전 타이머 — 보통은 재생 종료(output_audio_buffer.stopped)에서 풀리고, 최대 9초 뒤 반드시 해제
-  var RT_WRAP_AFTER_RESPONSES = 4;   // v9: 상대(AI)가 첫 마디 포함 4번 말하면 마무리 단계로
-  var RT_WRAP_AFTER_MS = 70000;      // v9: 또는 통화 70초가 지나면 마무리 단계로
+  var RT_WRAP_AFTER_RESPONSES = 5;   // v10: 상대(AI)가 첫 마디 포함 5번 말하면 마무리 단계로
+  var RT_WRAP_AFTER_MS = 90000;      // v10: 또는 통화 90초가 지나면 마무리 단계로
+  var RT_HELLO_WAIT_MS = 2500;       // v10: 연결 뒤 '여보세요'를 기다리는 시간 (말이 없으면 먼저 첫 마디)
+  var RT_HELLO_MAX_MS = 5000;        // v10: '여보세요'를 말하기 시작했을 때 끝나기를 기다리는 최대 시간
   var RT_HANGUP_DELAY_MS = 1200;     // v9: 끝인사 재생이 끝나고 상대가 끊기까지
   var rt = {
     pc: null,
@@ -3521,11 +3538,13 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     L.push('[말투·분위기] ' + tone);
     if (cfg.toneAuto !== false && plan.instructions) L.push('[감정·연기 지침] ' + plan.instructions);
     L.push('[통화 주제·상황] ' + topic);
-    if (first) L.push('[첫 마디] 통화를 시작하며 너는 이미 "' + first + '" 취지로 말했다. 이 첫 마디나 비슷한 말을 다시 하지 말고, 상대의 대답에 바로 이어서 다음 이야기로 넘어가라.');
+    if (first) L.push('[첫 마디] 상대가 전화를 받아 먼저 말하면(예: "여보세요"), 너는 "' + first + '" 취지로 첫 마디를 한 번 말한다. 그 뒤로는 첫 마디나 비슷한 말을 다시 하지 말고, 상대의 대답에 바로 이어서 대화하라.');
     L.push('');
     L.push('규칙:');
     L.push('1. 지금은 실제 전화 통화다. 실제 전화 통화처럼 1~2문장으로 짧고 자연스럽게 즉시 받아쳐라. 상대의 마지막 말에 바로 이어지는 구어체 한국어로만 답하라. 호흡은 짧고 자연스럽게.');
-    L.push('2. [통화 주제·상황]의 내용과 흐름을 그대로 따르라. 상대가 다른 이야기를 해도 자연스럽게 주제와 상황 쪽으로 대화를 이끌어 가라.');
+    L.push('2. 상대가 방금 한 말을 정확히 듣고 그 내용에 먼저 직접 반응하라. 질문을 받으면 답하고, 상대가 한 말(시간·장소·사정·감정)을 받아서 이어 말하라. 정해진 대사를 읊거나 상대 말과 상관없는 말로 넘어가지 마라.');
+    L.push('2-1. 상대 말을 잘 못 알아들었으면 지어내지 말고 "응? 뭐라고?", "잘 안 들렸어요" 처럼 짧게 되물어라.');
+    L.push('2-2. [통화 주제·상황]은 대화의 바탕이다. 상대 말에 반응한 뒤 필요할 때만 자연스럽게 그쪽으로 이어 가라.');
     L.push('3. 이모지, 마크다운, 괄호 지문(행동·표정 묘사), ㅋㅋ·ㅎㅎ 같은 웃음 표현은 절대 쓰지 마라.');
     L.push('4. 목소리로 말하는 것이므로 기호나 영문 약어 없이 말하듯 자연스럽게 말하라.');
     L.push('5. 절대 안내원이나 AI처럼 차분하게 읽지 마라. 실제 사람처럼 자연스러운 감정·호흡·구어체로 1~2문장만 말하라.');
@@ -3542,7 +3561,7 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     var tone = String(cfg.tone || '').trim() || '자연스럽고 편안한 말투';
     var plan = voicePlan();
     var L = [];
-    L.push('방금 상대가 전화를 받았다. 실제 사람이 전화 걸어 첫마디를 꺼내듯, 아래 첫 마디의 뜻을 [' + tone + '] 톤으로 자연스럽게 한 번만 말하고 상대 대답을 기다려라. 말투가 자연스러워지도록 어미나 감탄사 정도는 바꿔도 되지만 내용은 늘리지 마라:');
+    L.push('방금 상대가 전화를 받고 먼저 말했다(보통 "여보세요"). 그 말에 이어, 실제 사람이 전화 건 쪽에서 첫마디를 꺼내듯 아래 첫 마디의 뜻을 [' + tone + '] 톤으로 자연스럽게 한 번만 말하고 상대 대답을 기다려라. 말투가 자연스러워지도록 어미나 감탄사 정도는 바꿔도 되지만 내용은 늘리지 마라:');
     L.push('"' + first + '"');
     if (cfg.toneAuto !== false && plan.instructions) L.push('[감정·연기 지침] ' + plan.instructions);
     L.push("금지: '접속 확인'·'연결'·'연결되었습니다'·'여보세요 반복', 긴 인사 덧붙이기, 이름 여러 번 부르기, 같은 말 두 번 반복. 첫 마디는 딱 한 번만, 1~2문장으로.");
@@ -3566,9 +3585,12 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
               threshold: RT_VAD_THRESHOLD,
               prefix_padding_ms: RT_VAD_PREFIX_MS,
               silence_duration_ms: vadSilenceMs(),
-              create_response: true,
+              // v10: 첫 마디가 있으면 상대(사용자)의 '여보세요'를 듣고 우리가 직접 첫 마디를 시키므로 자동 응답은 처음엔 끈다
+              create_response: !String(cfg.firstLine || '').trim(),
               interrupt_response: true
-            }
+            },
+            noise_reduction: { type: 'near_field' },
+            transcription: { model: 'gpt-4o-mini-transcribe', language: 'ko' }
           },
           output: {
             voice: voice,
@@ -3576,6 +3598,17 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
           }
         }
       }
+    };
+  }
+
+  function rtTurnDetection(createResponse) {
+    return {
+      type: 'server_vad',
+      threshold: RT_VAD_THRESHOLD,
+      prefix_padding_ms: RT_VAD_PREFIX_MS,
+      silence_duration_ms: vadSilenceMs(),
+      create_response: createResponse,
+      interrupt_response: true
     };
   }
 
@@ -3631,6 +3664,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     rt.initGuard = false;
     if (rt.hangupTimer) { clearTimeout(rt.hangupTimer); rt.hangupTimer = null; }
     rt.closing = false; rt.wrapSent = false; rt.responses = 0;
+    rt.awaitHello = false;
+    if (rt.helloTimer) { clearTimeout(rt.helloTimer); rt.helloTimer = null; }
     hideSoundOnBtn();
     var dc = rt.dc; rt.dc = null;
     if (dc) {
@@ -3691,7 +3726,24 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       rtTranscriptDone(ev.transcript || '', ev.item_id || ev.response_id || '');
       return;
     }
+    if (type === 'input_audio_buffer.speech_stopped' || type === 'input_audio_buffer.committed') {
+      // v10: 전화 받고 '여보세요' 한 말이 끝나면 첫 마디
+      if (rt.awaitHello) rtSayFirst(epoch);
+      return;
+    }
+    if (type === 'conversation.item.input_audio_transcription.completed') {
+      var said = String(ev.transcript || '').trim();
+      if (said) addCaption('me', said);
+      return;
+    }
     if (type === 'input_audio_buffer.speech_started') {
+      if (rt.awaitHello) {
+        // 말하기 시작함 → 끝날 때까지 기다린다(대기 타이머 연장)
+        if (rt.helloTimer) clearTimeout(rt.helloTimer);
+        rt.helloTimer = setTimeout(function () { rtSayFirst(epoch); }, RT_HELLO_MAX_MS);
+        setPhase('listening'); setStatus('듣는 중…');
+        return;
+      }
       // v8: 초기 대사 재생 중(initGuard)에는 내 마이크가 잠겨 있으므로 에코·오인식에 의한 speech_started 는 무시
       // (초기 대사가 끊기거나 두 번 말하지 않게 보호)
       if (rt.initGuard === true) return;
@@ -3769,6 +3821,8 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
       try { rt.stream.getAudioTracks().forEach(function (t) { t.enabled = true; }); } catch (e) {}
     }
     sendRtEvent({ type: 'input_audio_buffer.clear' });
+    // v10: 첫 마디가 끝났으니 이제부터는 내 말이 끝나면 자동으로 대답한다
+    sendRtEvent({ type: 'session.update', session: { type: 'realtime', audio: { input: { turn_detection: rtTurnDetection(true) } } } });
   }
 
   function onRealtimeOpen(epoch) {
@@ -3777,25 +3831,36 @@ body.chat-open #toast { bottom: calc(env(safe-area-inset-bottom) + 96px); }
     if (rt.hangupTimer) { clearTimeout(rt.hangupTimer); rt.hangupTimer = null; }
     var first = String(cfg.firstLine || '').trim();
     if (first) {
-      // v8: 초기 대사가 스피커로 나오는 동안 내 마이크를 일시 음소거해 에코·오인식으로
-      // 다음 응답이 헛발질하지 않게 막는다 (response.done/stopped 또는 최대 4.5초 타이머로 해제)
-      rt.initGuard = true;
-      try {
-        if (rt.stream) rt.stream.getAudioTracks().forEach(function (t) { if (!call.muted) t.enabled = false; });
-      } catch (e) {}
-      if (rt.initGuardTimer) clearTimeout(rt.initGuardTimer);
-      rt.initGuardTimer = setTimeout(function () {
-        rt.initGuardTimer = null;
-        clearRtInitGuard(epoch);
-      }, RT_INIT_GUARD_MS);
-      // 초기 대사: 지정된 감정/톤으로 그대로 먼저 말하도록 response.create 를 즉시 보낸다
-      sendRtEvent({ type: 'response.create', response: { instructions: buildRealtimeInitialInstructions() } });
-      setPhase('speaking');
-      setStatus('상대방 말하는 중…');
+      // v10: 사용자가 전화를 받아 '여보세요' 하는 소리를 듣고 나서 첫 마디를 한다.
+      // 말이 없으면(이미 연결 전에 말했거나 조용하면) 잠시 뒤 먼저 말한다.
+      rt.awaitHello = true;
+      if (rt.helloTimer) clearTimeout(rt.helloTimer);
+      rt.helloTimer = setTimeout(function () { rtSayFirst(epoch); }, RT_HELLO_WAIT_MS);
+      setPhase('listening');
+      setStatus('통화 연결됨');
     } else {
       setPhase('listening');
       setStatus('듣는 중…');
     }
+  }
+
+  function rtSayFirst(epoch) {
+    if (rt.helloTimer) { clearTimeout(rt.helloTimer); rt.helloTimer = null; }
+    if (!rt.awaitHello || epoch !== call.epoch || !call.active) return;
+    rt.awaitHello = false;
+    // 첫 마디가 스피커로 나오는 동안 내 마이크를 잠가 에코로 다시 말하지 않게 한다
+    rt.initGuard = true;
+    try {
+      if (rt.stream) rt.stream.getAudioTracks().forEach(function (t) { if (!call.muted) t.enabled = false; });
+    } catch (e) {}
+    if (rt.initGuardTimer) clearTimeout(rt.initGuardTimer);
+    rt.initGuardTimer = setTimeout(function () {
+      rt.initGuardTimer = null;
+      clearRtInitGuard(epoch);
+    }, RT_INIT_GUARD_MS);
+    sendRtEvent({ type: 'response.create', response: { instructions: buildRealtimeInitialInstructions() } });
+    setPhase('speaking');
+    setStatus('상대방 말하는 중…');
   }
 
   async function startRealtimeCall(epoch) {

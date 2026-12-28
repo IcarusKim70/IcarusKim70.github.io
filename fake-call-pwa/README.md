@@ -2,6 +2,12 @@
 
 미리 적어 둔 **초기 대사(첫 마디)** 와 **대화 주제·상황**, **말투** 그대로 이어지는 양방향 AI 음성 통화 + **갤럭시 다크 문자**를 합친 웹앱입니다.
 
+**v10: '여보세요' 듣고 첫 마디 + 목소리 10개 + 맥락 대화**
+- 첫 마디가 있으면 세션을 `create_response: false`로 시작 → 사용자가 전화를 받아 말한 것(`input_audio_buffer.speech_stopped`/`committed`)을 듣고 `response.create`로 첫 마디. 연결 뒤 2.5초 동안 말이 없으면 먼저 첫 마디(말하기 시작했으면 최대 5초 대기). 첫 마디 재생이 끝나면 마이크 잠금 해제와 함께 `session.update`로 `create_response: true`.
+- 목소리: Realtime 지원 10개 전체(cedar·ash·echo·ballad·verse 남 / marin·coral·sage·shimmer 여 / alloy 중성), 칩 아래에 고른 목소리의 특징 한 줄. 성별·특징은 들리는 느낌 기준.
+- 맥락: 지침을 "상대가 방금 한 말에 먼저 직접 반응, 못 알아들으면 되묻기, 주제는 바탕으로만"으로 변경. `noise_reduction: near_field`, 내 말 자막(`gpt-4o-mini-transcribe`, ko → `conversation.item.input_audio_transcription.completed`).
+- 마무리 기준 5번 응답 또는 90초. 서비스 워커 캐시 `fake-call-pwa-v10`.
+
 **v9: 첫 마디 중복 수정 + 자연스러운 시작 + 짧은 통화**
 - 첫 마디 중복: 마이크 잠금을 `response.done`(말 만들기 끝)이 아니라 `output_audio_buffer.stopped`(실제 재생 끝)에서 풀도록 변경(안전 타이머 9초). 재생 중 소리가 마이크로 되들어가 첫 마디를 다시 말하던 문제. 세션 지침도 "첫 마디는 이미 했다, 다시 말하지 마라"로 변경.
 - 자연스러운 시작: 첫 마디를 글자 그대로 낭독하지 않고 뜻을 살려 톤에 맞게 1~2문장으로.
